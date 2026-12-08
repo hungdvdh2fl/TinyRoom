@@ -1,0 +1,84 @@
+{
+"Names": [
+{
+"Type": 102,
+"Name": "Electronics"
+},
+{
+"Type": 1042,
+"Name": "Handbag"
+},
+{
+"Type": 1082,
+"Name": "Blanket"
+},
+{
+"Type": 1086,
+"Name": "Photo Frame"
+},
+{
+"Type": 1087,
+"Name": "Candle"
+},
+{
+"Type": 1090,
+"Name": "Tissue Box"
+},
+{
+"Type": 1091,
+"Name": "Book"
+},
+{
+"Type": 1121,
+"Name": "T-Shirt"
+},
+{
+"Type": 1176,
+"Name": "Snack Bag"
+},
+{
+"Type": 1232,
+"Name": "Potted Plant"
+},
+{
+"Type": 1233,
+"Name": "Table Clock"
+},
+{
+"Type": 1234,
+"Name": "Remote"
+},
+{
+"Type": 1237,
+"Name": "Basket"
+},
+{
+"Type": 1240,
+"Name": "Tray"
+},
+{
+"Type": 1255,
+"Name": "Desk Organizer"
+},
+{
+"Type": 1304,
+"Name": "House Slipper"
+},
+{
+"Type": 1324,
+"Name": "Notebook"
+},
+{
+"Type": 1383,
+"Name": "Fruit"
+},
+{
+"Type": 1403,
+"Name": "Footstool"
+},
+{
+"Type": 1541,
+"Name": "Poster"
+}
+]
+}
