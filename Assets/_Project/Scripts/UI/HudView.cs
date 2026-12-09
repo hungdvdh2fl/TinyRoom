@@ -8,13 +8,6 @@ namespace TinyRoom.UI
     {
         [SerializeField] private TextMeshPro _levelText;
         [SerializeField] private string _levelFormat = "Level {0}";
-        [SerializeField] private GameObject _timerRoot;
-        [SerializeField] private TextMeshPro _minuteText;
-        [SerializeField] private TextMeshPro _secondsText;
-        [SerializeField] private Transform _timerFill;
-        [SerializeField] private SpriteRenderer _timerProgress;
-        [SerializeField] private SpriteRenderer[] _timerWarning;
-        [SerializeField] private float _warningSeconds = 10f;
         [SerializeField] private SpriteButton _pauseButton;
         [SerializeField] private Transform _toastRoot;
         [SerializeField] private SpriteRenderer _toastBackground;
@@ -27,14 +20,8 @@ namespace TinyRoom.UI
         [SerializeField] private BasketView[] _baskets;
         [SerializeField] private TraySlotView[] _slots;
 
-        private Vector3 _timerFillScale;
-        private int _lastSeconds = -1;
-        private bool _isWarning;
-        private Tween _warningTween;
         private Sequence _toastSequence;
         private Vector3 _toastScale;
-        private MaterialPropertyBlock _timerBlock;
-        private static readonly int ProgressId = Shader.PropertyToID("_Progress");
         private readonly System.Collections.Generic.Stack<SpriteRenderer> _correctPool = new System.Collections.Generic.Stack<SpriteRenderer>();
 
         public SpriteButton PauseButton => _pauseButton;
@@ -43,14 +30,10 @@ namespace TinyRoom.UI
 
         private void Awake()
         {
-            if (_levelText == null || _timerRoot == null || _minuteText == null || _secondsText == null || _pauseButton == null ||
+            if (_levelText == null || _pauseButton == null ||
                 _toastRoot == null || _toastText == null || _baskets == null || _baskets.Length == 0 || _slots == null || _slots.Length == 0)
             {
                 Debug.LogError("[HudView] Missing references.", this);
-            }
-            if (_timerFill != null)
-            {
-                _timerFillScale = _timerFill.localScale;
             }
             _toastScale = _toastRoot.localScale;
             _toastRoot.gameObject.SetActive(false);
@@ -59,73 +42,6 @@ namespace TinyRoom.UI
         public void SetLevel(int levelNumber)
         {
             _levelText.text = string.Format(_levelFormat, levelNumber);
-        }
-
-        public void SetTimer(float timeLeft, float maxTime)
-        {
-            _timerRoot.SetActive(true);
-            int seconds = Mathf.CeilToInt(Mathf.Max(0f, timeLeft));
-            if (seconds != _lastSeconds)
-            {
-                _lastSeconds = seconds;
-                _minuteText.text = (seconds / 60).ToString();
-                int rest = seconds % 60;
-                _secondsText.text = rest < 10 ? "0" + rest : rest.ToString();
-            }
-            float ratio = maxTime > 0f ? Mathf.Clamp01(timeLeft / maxTime) : 0f;
-            if (_timerProgress != null)
-            {
-                if (_timerBlock == null)
-                {
-                    _timerBlock = new MaterialPropertyBlock();
-                }
-                _timerProgress.GetPropertyBlock(_timerBlock);
-                _timerBlock.SetFloat(ProgressId, ratio);
-                _timerProgress.SetPropertyBlock(_timerBlock);
-            }
-            else if (_timerFill != null)
-            {
-                _timerFill.localScale = new Vector3(_timerFillScale.x * ratio, _timerFillScale.y, _timerFillScale.z);
-            }
-            SetWarning(timeLeft > 0f && timeLeft <= _warningSeconds);
-        }
-
-        public void ResetTimer(float maxTime)
-        {
-            _lastSeconds = -1;
-            SetWarning(false);
-            SetTimer(maxTime, maxTime);
-        }
-
-        private void SetWarning(bool warning)
-        {
-            if (warning == _isWarning)
-            {
-                return;
-            }
-            _isWarning = warning;
-            _warningTween?.Kill();
-            _warningTween = null;
-            if (_timerWarning == null)
-            {
-                return;
-            }
-            foreach (SpriteRenderer glow in _timerWarning)
-            {
-                Color c = glow.color;
-                c.a = 0f;
-                glow.color = c;
-            }
-            if (!warning)
-            {
-                return;
-            }
-            Sequence seq = DOTween.Sequence().SetLoops(-1, LoopType.Yoyo).SetLink(gameObject);
-            foreach (SpriteRenderer glow in _timerWarning)
-            {
-                seq.Join(glow.DOFade(1f, 0.5f).SetEase(Ease.InOutSine));
-            }
-            _warningTween = seq;
         }
 
         public void ShowToast(string message, bool showIcon = true)
@@ -201,9 +117,6 @@ namespace TinyRoom.UI
 
         private void OnDisable()
         {
-            _warningTween?.Kill();
-            _warningTween = null;
-            _isWarning = false;
             _toastSequence?.Kill();
             _toastSequence = null;
         }

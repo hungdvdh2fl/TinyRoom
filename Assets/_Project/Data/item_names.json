@@ -79,6 +79,134 @@
 {
 "Type": 1541,
 "Name": "Poster"
+},
+{
+"Type": 1,
+"Name": "Trousers"
+},
+{
+"Type": 2,
+"Name": "Toy Vehicle"
+},
+{
+"Type": 3,
+"Name": "Stuffed Animal"
+},
+{
+"Type": 4,
+"Name": "Snack Bag"
+},
+{
+"Type": 5,
+"Name": "Soda Can"
+},
+{
+"Type": 6,
+"Name": "Crumpled Paper"
+},
+{
+"Type": 7,
+"Name": "Fruit Scraps"
+},
+{
+"Type": 8,
+"Name": "Empty Bottle"
+},
+{
+"Type": 9,
+"Name": "Sports Gear"
+},
+{
+"Type": 11,
+"Name": "Hat"
+},
+{
+"Type": 12,
+"Name": "Towel"
+},
+{
+"Type": 14,
+"Name": "Sock"
+},
+{
+"Type": 15,
+"Name": "Computer Gear"
+},
+{
+"Type": 16,
+"Name": "Shoe"
+},
+{
+"Type": 17,
+"Name": "Book"
+},
+{
+"Type": 20,
+"Name": "Musical Instrument"
+},
+{
+"Type": 21,
+"Name": "Key"
+},
+{
+"Type": 23,
+"Name": "Skirt"
+},
+{
+"Type": 24,
+"Name": "Top"
+},
+{
+"Type": 26,
+"Name": "Glasses"
+},
+{
+"Type": 27,
+"Name": "Cup"
+},
+{
+"Type": 28,
+"Name": "Handbag"
+},
+{
+"Type": 33,
+"Name": "Tissues and Toilet Paper"
+},
+{
+"Type": 39,
+"Name": "Thermos"
+},
+{
+"Type": 43,
+"Name": "Glove"
+},
+{
+"Type": 47,
+"Name": "Cardboard Box"
+},
+{
+"Type": 49,
+"Name": "Flower Pot"
+},
+{
+"Type": 50,
+"Name": "Backpack"
+},
+{
+"Type": 51,
+"Name": "Broom"
+},
+{
+"Type": 52,
+"Name": "Textbook"
+},
+{
+"Type": 53,
+"Name": "Notebook"
+},
+{
+"Type": 54,
+"Name": "Stationery"
 }
 ]
 }

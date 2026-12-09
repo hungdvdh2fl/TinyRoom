@@ -172,6 +172,7 @@ namespace TinyRoom.Editor
             Set(controller, "_winDialog", win);
             Set(controller, "_failDialog", fail);
             Set(controller, "_pauseDialog", pause);
+            SetArray(controller, "_difficultyThemes", SetupDifficultyThemes(top, pause.transform));
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuild();
@@ -253,7 +254,7 @@ namespace TinyRoom.Editor
             {
                 text.text = "ALL CLEAR";
             }
-            SetArray(view, "_hudTop", new Object[] { top.Find("LevelNumber"), top.Find("TimerView"), top.Find("PauseButton"), top.Find("RoomHud") });
+            SetArray(view, "_hudTop", new Object[] { top.Find("LevelNumber"), top.Find("PauseButton"), top.Find("RoomHud") });
             SetArray(view, "_hudBottom", new Object[] { boosterBar });
             var so = new SerializedObject(view);
             SerializedProperty emitters = so.FindProperty("_emitters");
@@ -425,14 +426,25 @@ namespace TinyRoom.Editor
             SetArray(so.FindProperty("_backgrounds"), LoadSprites(BackgroundFolder).OrderBy(s => s.name).ToArray());
             so.FindProperty("_shapes").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(Root + "Data/item_shapes.json");
             so.FindProperty("_names").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(Root + "Data/item_names.json");
-            SetArray(so.FindProperty("_levels"), new Object[]
-            {
-                AssetDatabase.LoadAssetAtPath<TextAsset>(Root + "Data/Levels/level_1.json"),
-                AssetDatabase.LoadAssetAtPath<TextAsset>(Root + "Data/Levels/level_2.json")
-            });
+            SetArray(so.FindProperty("_levels"), LoadLevels());
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(library);
             return library;
+        }
+
+        private static Object[] LoadLevels()
+        {
+            var levels = new List<(int number, TextAsset asset)>();
+            foreach (string guid in AssetDatabase.FindAssets("t:TextAsset", new[] { Root + "Data/Levels" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string name = Path.GetFileNameWithoutExtension(path);
+                if (name.StartsWith("level_") && int.TryParse(name.Substring(6), out int number))
+                {
+                    levels.Add((number, AssetDatabase.LoadAssetAtPath<TextAsset>(path)));
+                }
+            }
+            return levels.OrderBy(l => l.number).Select(l => (Object)l.asset).ToArray();
         }
 
         private static RoomItemView EnsureItemPrefab()
@@ -497,11 +509,7 @@ namespace TinyRoom.Editor
 
         private static HudView SetupHud(Transform top)
         {
-            Transform timer = top.Find("TimerView");
-            timer.gameObject.SetActive(true);
-            Transform setup = timer.Find("NewTimerSetup");
-            Transform timerFill = setup.Find("TimerFill");
-            timerFill.gameObject.SetActive(true);
+            top.Find("TimerView").gameObject.SetActive(false);
 
             Transform pauseButton = top.Find("PauseButton");
             pauseButton.gameObject.SetActive(true);
@@ -527,15 +535,6 @@ namespace TinyRoom.Editor
 
             var hud = top.gameObject.AddComponent<HudView>();
             Set(hud, "_levelText", top.Find("LevelNumber/Root/Text").GetComponent<TextMeshPro>());
-            Set(hud, "_timerRoot", timer.gameObject);
-            Set(hud, "_minuteText", timer.Find("TextParent/MinuteText").GetComponent<TextMeshPro>());
-            Set(hud, "_secondsText", timer.Find("TextParent/SecondsText").GetComponent<TextMeshPro>());
-            Set(hud, "_timerProgress", timerFill.GetComponent<SpriteRenderer>());
-            SetArray(hud, "_timerWarning", new Object[]
-            {
-                setup.Find("Warning/BaseLeft").GetComponent<SpriteRenderer>(),
-                setup.Find("Warning/BaseRight").GetComponent<SpriteRenderer>()
-            });
             Set(hud, "_pauseButton", pause);
             Set(hud, "_toastRoot", toastRoot);
             Set(hud, "_toastBackground", toastBg);
@@ -679,6 +678,37 @@ namespace TinyRoom.Editor
             Set(view, "_secondaryText", FindText(secondary, "BaseText"));
             Set(view, "_closeButton", AddButton(close.gameObject, close.Find("Button")));
             return view;
+        }
+
+        private static Object[] SetupDifficultyThemes(Transform top, Transform pauseDialog)
+        {
+            Transform levelBase = top.Find("PauseButton/Background");
+            Transform root = pauseDialog.Find("Root");
+            return new Object[]
+            {
+                AddTheme(levelBase, new[] { levelBase.Find("Left"), levelBase.Find("Right") },
+                    "LevelNumberBaseDefault", "LevelNumberBasePurple", "LevelNumberBaseRed"),
+                AddTheme(root, new[] { root.Find("BaseLeft"), root.Find("BaseRight") },
+                    "PopUpBackground", "PopUpBackgroundPurple", "PopUpBackgroundPurple"),
+                AddRibbonTheme(root.Find("Ribbon"))
+            };
+        }
+
+        private static DifficultyThemeView AddTheme(Transform host, Transform[] targets, params string[] sprites)
+        {
+            var theme = host.gameObject.AddComponent<DifficultyThemeView>();
+            SetArray(theme, "_renderers", targets.Select(t => (Object)t.GetComponent<SpriteRenderer>()).ToArray());
+            SetArray(theme, "_sprites", sprites.Select(s => (Object)LoadRipSprite(s)).ToArray());
+            return theme;
+        }
+
+        private static DifficultyThemeView AddRibbonTheme(Transform ribbon)
+        {
+            DifficultyThemeView theme = AddTheme(ribbon, new[] { ribbon.Find("BaseLeft"), ribbon.Find("BaseRight") },
+                "PopUpHeader", "PopupHeaderSuperHardLevel", "PopupHeaderSuperHardLevel");
+            SetArray(theme, "_texts", new Object[] { ribbon.Find("Text").GetComponent<TextMeshPro>() });
+            SetArray(theme, "_fontMaterials", new Object[] { LoadTextMaterial("Pop Up Base"), LoadTextMaterial("Pop Up Hard"), LoadTextMaterial("Pop Up Hard") });
+            return theme;
         }
 
         private static void PrepareDialogRoot(Transform dialog)

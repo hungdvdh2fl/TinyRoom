@@ -12,6 +12,11 @@ namespace TinyRoom.Gameplay.Room
         private const float MinRoomWidth = 720f;
         private const float RoomHeight = 10f;
         private const float MaxZoom = 2f;
+        private const float TourMargin = 10f / PixelsPerUnit;
+        private const float TourMinOffset = 100f / PixelsPerUnit;
+        private const float TourSideDuration = 0.8f;
+        private const float TourCrossDuration = 1.6f;
+        private const float TourPause = 0.1f;
 
         [SerializeField] private Camera _camera;
         [SerializeField] private Transform _content;
@@ -26,8 +31,10 @@ namespace TinyRoom.Gameplay.Room
         private float _baseScale = 1f;
         private float _zoom = 1f;
         private Tween _panTween;
+        private Sequence _tour;
 
         public IReadOnlyList<RoomItemModel> Items => _items;
+        public bool IsTouring => _tour != null && _tour.IsActive() && _tour.IsPlaying();
         public float Zoom => _zoom;
         public Camera Camera => _camera;
 
@@ -86,6 +93,7 @@ namespace TinyRoom.Gameplay.Room
 
         public void Clear()
         {
+            StopTour();
             _panTween?.Kill();
             _panTween = null;
             foreach (RoomItemView view in _active)
@@ -163,6 +171,7 @@ namespace TinyRoom.Gameplay.Room
 
         public void Pan(Vector2 worldDelta)
         {
+            StopTour();
             _panTween?.Kill();
             _content.localPosition += new Vector3(worldDelta.x, worldDelta.y, 0f);
             ApplyView();
@@ -170,6 +179,7 @@ namespace TinyRoom.Gameplay.Room
 
         public void ZoomAround(float zoom, Vector3 worldPivot)
         {
+            StopTour();
             _panTween?.Kill();
             zoom = Mathf.Clamp(zoom, 1f, MaxZoom);
             float ratio = zoom / _zoom;
@@ -184,11 +194,39 @@ namespace TinyRoom.Gameplay.Room
 
         public void PanIntoView(Vector2 roomPoint, float duration)
         {
+            StopTour();
             _panTween?.Kill();
             Vector3 world = RoomToWorld(roomPoint);
             Vector3 target = _content.localPosition - new Vector3(world.x, world.y, 0f);
             target = Clamp(target);
             _panTween = _content.DOLocalMove(target, duration).SetEase(Ease.OutCubic).SetLink(gameObject);
+        }
+
+        public void PlayTour()
+        {
+            float offset = (_roomWidth * _baseScale - CameraSize().x) * 0.5f - TourMargin;
+            if (offset < TourMinOffset)
+            {
+                return;
+            }
+            StopTour();
+            _panTween?.Kill();
+            _tour = DOTween.Sequence()
+                .Append(_content.DOLocalMoveX(offset, TourSideDuration).SetEase(Ease.InOutSine))
+                .AppendInterval(TourPause)
+                .Append(_content.DOLocalMoveX(-offset, TourCrossDuration).SetEase(Ease.InOutSine))
+                .AppendInterval(TourPause)
+                .Append(_content.DOLocalMoveX(0f, TourSideDuration).SetEase(Ease.InOutSine))
+                .SetLink(gameObject);
+        }
+
+        public void StopTour()
+        {
+            if (_tour != null)
+            {
+                _tour.Kill();
+                _tour = null;
+            }
         }
 
         private void ApplyView()

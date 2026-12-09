@@ -12,7 +12,6 @@ namespace TinyRoom.Gameplay
     public enum FailReason
     {
         None = 0,
-        Timeout = 1,
         TrayFull = 2
     }
 
@@ -47,7 +46,6 @@ namespace TinyRoom.Gameplay
         private int _pendingFlights;
         private int _pendingSequences;
         private bool _isRoundActive;
-        private bool _isTimeUp;
         private bool _isCoverToastShown;
         private bool _isOneSlotToastShown;
         private bool _isTrayWarned;
@@ -171,7 +169,6 @@ namespace TinyRoom.Gameplay
             _pendingFlights = 0;
             _pendingSequences = 0;
             _isRoundActive = false;
-            _isTimeUp = false;
             _isCoverToastShown = false;
             _isOneSlotToastShown = false;
             _isTrayWarned = false;
@@ -233,13 +230,7 @@ namespace TinyRoom.Gameplay
 
         public bool CanAct()
         {
-            return _isRoundActive && !_isTimeUp;
-        }
-
-        public void NotifyTimeUp()
-        {
-            _isTimeUp = true;
-            CheckEnd();
+            return _isRoundActive;
         }
 
         public bool IsWanted(int type)
@@ -709,12 +700,6 @@ namespace TinyRoom.Gameplay
             {
                 _isRoundActive = false;
                 _endDelay = DOTween.Sequence().AppendInterval(0.35f).OnComplete(() => Failed?.Invoke(FailReason.TrayFull)).SetLink(gameObject);
-                return;
-            }
-            if (_isTimeUp)
-            {
-                _isRoundActive = false;
-                Failed?.Invoke(FailReason.Timeout);
             }
         }
     }

@@ -1,3 +1,4 @@
+using DG.Tweening;
 using TinyRoom.Core;
 using TinyRoom.Data;
 using TinyRoom.Gameplay.Room;
@@ -33,12 +34,14 @@ namespace TinyRoom.Gameplay
         [SerializeField] private DialogView _winDialog;
         [SerializeField] private DialogView _failDialog;
         [SerializeField] private DialogView _pauseDialog;
+        [SerializeField] private DifficultyThemeView[] _difficultyThemes;
         [SerializeField] private int _targetFrameRate = 60;
+        [SerializeField] private int _tourMinLevel = 3;
+        [SerializeField] private float _tourDelay = 0.3f;
         [SerializeField] private string _winTitle = "Well Done!";
         [SerializeField] private string _continueLabel = "Continue";
         [SerializeField] private string _failTitle = "Level Failed";
         [SerializeField] private string _trayFullInfo = "Tray is full!";
-        [SerializeField] private string _timeoutInfo = "Out of time!";
         [SerializeField] private string _tryAgainLabel = "Try Again";
         [SerializeField] private string _pauseTitle = "Paused";
         [SerializeField] private string _quitLabel = "Retry";
@@ -46,9 +49,8 @@ namespace TinyRoom.Gameplay
         private LevelData _level;
         private int _levelIndex;
         private GameState _state;
-        private float _timeLeft;
-        private bool _isTimerRunning;
         private bool _isPaused;
+        private Tween _tourDelayTween;
 
         private void Awake()
         {
@@ -61,7 +63,6 @@ namespace TinyRoom.Gameplay
             }
             Application.targetFrameRate = _targetFrameRate;
             _input.RoomTapped += OnRoomTapped;
-            _collect.FirstMove += OnFirstMove;
             _collect.Won += OnWon;
             _collect.Failed += OnFailed;
             _hud.PauseButton.Clicked += OnPauseClicked;
@@ -72,11 +73,11 @@ namespace TinyRoom.Gameplay
             if (_input != null) _input.RoomTapped -= OnRoomTapped;
             if (_collect != null)
             {
-                _collect.FirstMove -= OnFirstMove;
                 _collect.Won -= OnWon;
                 _collect.Failed -= OnFailed;
             }
             if (_hud != null) _hud.PauseButton.Clicked -= OnPauseClicked;
+            _tourDelayTween?.Kill();
             Time.timeScale = 1f;
         }
 
@@ -91,23 +92,6 @@ namespace TinyRoom.Gameplay
             }
             int saved = PlayerPrefs.GetInt(LevelPrefsKey, 0);
             LoadLevel(saved >= 0 && saved < _library.LevelCount ? saved : 0);
-        }
-
-        private void Update()
-        {
-            if (_state != GameState.Play || !_isTimerRunning || _isPaused)
-            {
-                return;
-            }
-            _timeLeft -= Time.deltaTime;
-            if (_timeLeft <= 0f)
-            {
-                _timeLeft = 0f;
-                _isTimerRunning = false;
-                _boosters.CancelArmed();
-                _collect.NotifyTimeUp();
-            }
-            _hud.SetTimer(_timeLeft, _level.EffectiveTimeLimit);
         }
 
         private void OnApplicationPause(bool paused)
@@ -137,10 +121,9 @@ namespace TinyRoom.Gameplay
             _room.Build(_level, _library);
             _collect.StartRound(_level);
             _boosters.ResetForRound();
-            _hud.SetLevel(_level.LevelNumber > 0 ? _level.LevelNumber : index + 1);
-            _timeLeft = _level.EffectiveTimeLimit;
-            _isTimerRunning = false;
-            _hud.ResetTimer(_timeLeft);
+            int levelNumber = _level.LevelNumber > 0 ? _level.LevelNumber : index + 1;
+            _hud.SetLevel(levelNumber);
+            ApplyDifficultyTheme(_level.Difficulty);
             _state = GameState.Play;
             _input.ModalRoot = null;
             _input.RoomEnabled = true;
@@ -151,6 +134,36 @@ namespace TinyRoom.Gameplay
             if (_feedback != null) _feedback.StartRound();
             if (_tutorial != null) _tutorial.Prepare(_level);
             if (_hint != null) _hint.BeginRound();
+            _tourDelayTween?.Kill();
+            _tourDelayTween = null;
+            if (levelNumber >= _tourMinLevel)
+            {
+                _tourDelayTween = DOVirtual.DelayedCall(_tourDelay, PlayTour, true).SetLink(gameObject);
+            }
+        }
+
+        private void PlayTour()
+        {
+            _tourDelayTween = null;
+            if (_state == GameState.Play && !_collect.HasMoved)
+            {
+                _room.PlayTour();
+            }
+        }
+
+        private void ApplyDifficultyTheme(int difficulty)
+        {
+            if (_difficultyThemes == null)
+            {
+                return;
+            }
+            foreach (DifficultyThemeView theme in _difficultyThemes)
+            {
+                if (theme != null)
+                {
+                    theme.Apply(difficulty);
+                }
+            }
         }
 
         private void OnRoomTapped(Vector2 roomPoint)
@@ -159,30 +172,18 @@ namespace TinyRoom.Gameplay
             {
                 return;
             }
+            _room.StopTour();
             if (_boosters.IsHandArmed)
             {
-                if (!_collect.HasMoved)
-                {
-                    OnFirstMove();
-                }
                 _boosters.TapArmed(roomPoint);
                 return;
             }
             _collect.TapAt(roomPoint);
         }
 
-        private void OnFirstMove()
-        {
-            if (_state == GameState.Play && !_isTimerRunning && _timeLeft > 0f)
-            {
-                _isTimerRunning = true;
-            }
-        }
-
         private void OnWon()
         {
             _state = GameState.Won;
-            _isTimerRunning = false;
             _boosters.CancelArmed();
             StopRoundHelpers();
             if (_tutorial != null) _tutorial.SaveDoneOnWin();
@@ -218,12 +219,11 @@ namespace TinyRoom.Gameplay
         private void OnFailed(FailReason reason)
         {
             _state = GameState.Fail;
-            _isTimerRunning = false;
             _boosters.CancelArmed();
             StopRoundHelpers();
-            AudioService.Play(reason == FailReason.Timeout ? SfxType.LevelLose : SfxType.LevelFail);
+            AudioService.Play(SfxType.LevelFail);
             ShowModal(_failDialog);
-            _failDialog.Show(_failTitle, reason == FailReason.Timeout ? _timeoutInfo : _trayFullInfo, _tryAgainLabel, Restart);
+            _failDialog.Show(_failTitle, _trayFullInfo, _tryAgainLabel, Restart);
         }
 
         private void OnPauseClicked()
