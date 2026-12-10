@@ -19,14 +19,14 @@ namespace TinyRoom.Data
 
         public int LevelCount => _levels == null ? 0 : _levels.Length;
 
-        public LevelData LoadLevel(int index)
+        public StageData LoadLevel(int index)
         {
             if (_levels == null || index < 0 || index >= _levels.Length || _levels[index] == null)
             {
                 Debug.LogError($"[RoomArtLibrary] Level index {index} is not available.");
                 return null;
             }
-            return JsonUtility.FromJson<LevelData>(_levels[index].text);
+            return JsonUtility.FromJson<StageData>(_levels[index].text);
         }
 
         public Sprite GetItemSprite(string id)

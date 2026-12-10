@@ -1,266 +1,266 @@
 {
-"LevelNumber": 1,
-"Title": "Study (place3d, study_2, seed 3, queue tuned)",
-"Background": "study_5",
-"TimeLimit": 90,
-"Difficulty": 0,
-"PlayAreaWidth": 720,
-"Orders": [
+"StageNo": 1,
+"Label": "Study (place3d, study_2, seed 3, queue tuned)",
+"Backdrop": "study_5",
+"TimeCap": 90,
+"Tier": 0,
+"BoardWidth": 720,
+"Requests": [
 {
-"Type": 1121,
-"Count": 5
+"Category": 1121,
+"Amount": 5
 },
 {
-"Type": 102,
-"Count": 5
+"Category": 102,
+"Amount": 5
 },
 {
-"Type": 1176,
-"Count": 4
+"Category": 1176,
+"Amount": 4
 },
 {
-"Type": 1255,
-"Count": 7
+"Category": 1255,
+"Amount": 7
 },
 {
-"Type": 1324,
-"Count": 5
+"Category": 1324,
+"Amount": 5
 }
 ],
-"Items": [
+"Pieces": [
 {
-"Id": "1324-1",
-"Kind": "",
+"Key": "1324-1",
+"Variant": "",
 "X": -172,
 "Y": 137,
-"ScaleX": 1.32,
-"ScaleY": 1.32,
-"Angle": 7.4
+"SizeX": 1.32,
+"SizeY": 1.32,
+"Rotation": 7.4
 },
 {
-"Id": "1255-8",
-"Kind": "",
+"Key": "1255-8",
+"Variant": "",
 "X": 105,
 "Y": 66,
-"ScaleX": 1.239,
-"ScaleY": 1.239,
-"Angle": 0
+"SizeX": 1.239,
+"SizeY": 1.239,
+"Rotation": 0
 },
 {
-"Id": "1255-11",
-"Kind": "",
+"Key": "1255-11",
+"Variant": "",
 "X": -217,
 "Y": 113,
-"ScaleX": 1.239,
-"ScaleY": 1.239,
-"Angle": 141.4
+"SizeX": 1.239,
+"SizeY": 1.239,
+"Rotation": 141.4
 },
 {
-"Id": "102-1",
-"Kind": "",
+"Key": "102-1",
+"Variant": "",
 "X": 203,
 "Y": -6,
-"ScaleX": -0.75,
-"ScaleY": 0.75,
-"Angle": 0
+"SizeX": -0.75,
+"SizeY": 0.75,
+"Rotation": 0
 },
 {
-"Id": "1121-8",
-"Kind": "",
+"Key": "1121-8",
+"Variant": "",
 "X": 41,
 "Y": -439,
-"ScaleX": -1.617,
-"ScaleY": -1.617,
-"Angle": 178.5
+"SizeX": -1.617,
+"SizeY": -1.617,
+"Rotation": 178.5
 },
 {
-"Id": "102-3",
-"Kind": "",
+"Key": "102-3",
+"Variant": "",
 "X": 167,
 "Y": -141,
-"ScaleX": 1.02,
-"ScaleY": 1.02,
-"Angle": -7.9
+"SizeX": 1.02,
+"SizeY": 1.02,
+"Rotation": -7.9
 },
 {
-"Id": "1121-4",
-"Kind": "",
+"Key": "1121-4",
+"Variant": "",
 "X": -11,
 "Y": -417,
-"ScaleX": 1.2705,
-"ScaleY": 1.2705,
-"Angle": 42.5
+"SizeX": 1.2705,
+"SizeY": 1.2705,
+"Rotation": 42.5
 },
 {
-"Id": "1121-9",
-"Kind": "",
+"Key": "1121-9",
+"Variant": "",
 "X": 31,
 "Y": -511,
-"ScaleX": 1.8165,
-"ScaleY": 1.8165,
-"Angle": 0
+"SizeX": 1.8165,
+"SizeY": 1.8165,
+"Rotation": 0
 },
 {
-"Id": "1121-2",
-"Kind": "",
+"Key": "1121-2",
+"Variant": "",
 "X": 26,
 "Y": -396,
-"ScaleX": 1.2285,
-"ScaleY": 1.2285,
-"Angle": -12.7
+"SizeX": 1.2285,
+"SizeY": 1.2285,
+"Rotation": -12.7
 },
 {
-"Id": "1176-6",
-"Kind": "",
+"Key": "1176-6",
+"Variant": "",
 "X": -228,
 "Y": -333,
-"ScaleX": 1.134,
-"ScaleY": 1.134,
-"Angle": -121.9
+"SizeX": 1.134,
+"SizeY": 1.134,
+"Rotation": -121.9
 },
 {
-"Id": "1176-1",
-"Kind": "",
+"Key": "1176-1",
+"Variant": "",
 "X": 109,
 "Y": -561,
-"ScaleX": -1.029,
-"ScaleY": 1.029,
-"Angle": -9.3
+"SizeX": -1.029,
+"SizeY": 1.029,
+"Rotation": -9.3
 },
 {
-"Id": "102-2",
-"Kind": "",
+"Key": "102-2",
+"Variant": "",
 "X": 237,
 "Y": -65,
-"ScaleX": 0.88,
-"ScaleY": 0.88,
-"Angle": 0
+"SizeX": 0.88,
+"SizeY": 0.88,
+"Rotation": 0
 },
 {
-"Id": "102-6",
-"Kind": "",
+"Key": "102-6",
+"Variant": "",
 "X": 16,
 "Y": -74,
-"ScaleX": -0.924,
-"ScaleY": 0.924,
-"Angle": 8.6
+"SizeX": -0.924,
+"SizeY": 0.924,
+"Rotation": 8.6
 },
 {
-"Id": "1255-4",
-"Kind": "",
+"Key": "1255-4",
+"Variant": "",
 "X": 278,
 "Y": -186,
-"ScaleX": 1.29,
-"ScaleY": 1.29,
-"Angle": 0
+"SizeX": 1.29,
+"SizeY": 1.29,
+"Rotation": 0
 },
 {
-"Id": "1255-3",
-"Kind": "",
+"Key": "1255-3",
+"Variant": "",
 "X": -47,
 "Y": 242,
-"ScaleX": 1.239,
-"ScaleY": 1.239,
-"Angle": 0
+"SizeX": 1.239,
+"SizeY": 1.239,
+"Rotation": 0
 },
 {
-"Id": "1255-5",
-"Kind": "",
+"Key": "1255-5",
+"Variant": "",
 "X": -62,
 "Y": -566,
-"ScaleX": 1.25,
-"ScaleY": 1.25,
-"Angle": 0
+"SizeX": 1.25,
+"SizeY": 1.25,
+"Rotation": 0
 },
 {
-"Id": "1255-6",
-"Kind": "",
+"Key": "1255-6",
+"Variant": "",
 "X": -200,
 "Y": -542,
-"ScaleX": 1.27,
-"ScaleY": 1.27,
-"Angle": 75.4
+"SizeX": 1.27,
+"SizeY": 1.27,
+"Rotation": 75.4
 },
 {
-"Id": "1176-10",
-"Kind": "",
+"Key": "1176-10",
+"Variant": "",
 "X": -87,
 "Y": -622,
-"ScaleX": -1.2075,
-"ScaleY": 1.2075,
-"Angle": 30.7
+"SizeX": -1.2075,
+"SizeY": 1.2075,
+"Rotation": 30.7
 },
 {
-"Id": "1176-7",
-"Kind": "",
+"Key": "1176-7",
+"Variant": "",
 "X": -244,
 "Y": -349,
-"ScaleX": 1.1655,
-"ScaleY": 1.1655,
-"Angle": 5.1
+"SizeX": 1.1655,
+"SizeY": 1.1655,
+"Rotation": 5.1
 },
 {
-"Id": "1255-1",
-"Kind": "",
+"Key": "1255-1",
+"Variant": "",
 "X": -76,
 "Y": 209,
-"ScaleX": 1.344,
-"ScaleY": 1.344,
-"Angle": -102.6
+"SizeX": 1.344,
+"SizeY": 1.344,
+"Rotation": -102.6
 },
 {
-"Id": "1121-13",
-"Kind": "",
+"Key": "1121-13",
+"Variant": "",
 "X": -57,
 "Y": -218,
-"ScaleX": -1.512,
-"ScaleY": 1.512,
-"Angle": 0
+"SizeX": -1.512,
+"SizeY": 1.512,
+"Rotation": 0
 },
 {
-"Id": "102-5",
-"Kind": "",
+"Key": "102-5",
+"Variant": "",
 "X": 87,
 "Y": -78,
-"ScaleX": 0.87,
-"ScaleY": 0.87,
-"Angle": 14.8
+"SizeX": 0.87,
+"SizeY": 0.87,
+"Rotation": 14.8
 },
 {
-"Id": "1324-8",
-"Kind": "",
+"Key": "1324-8",
+"Variant": "",
 "X": -309,
 "Y": -28,
-"ScaleX": 1.25,
-"ScaleY": 1.25,
-"Angle": 3.2
+"SizeX": 1.25,
+"SizeY": 1.25,
+"Rotation": 3.2
 },
 {
-"Id": "1324-5",
-"Kind": "",
+"Key": "1324-5",
+"Variant": "",
 "X": -214,
 "Y": -87,
-"ScaleX": 1.37,
-"ScaleY": 1.37,
-"Angle": 0
+"SizeX": 1.37,
+"SizeY": 1.37,
+"Rotation": 0
 },
 {
-"Id": "1324-2",
-"Kind": "",
+"Key": "1324-2",
+"Variant": "",
 "X": -238,
 "Y": -89,
-"ScaleX": -1.19,
-"ScaleY": 1.19,
-"Angle": 5.3
+"SizeX": -1.19,
+"SizeY": 1.19,
+"Rotation": 5.3
 },
 {
-"Id": "1324-7",
-"Kind": "",
+"Key": "1324-7",
+"Variant": "",
 "X": -244,
 "Y": -101,
-"ScaleX": 1.29,
-"ScaleY": 1.29,
-"Angle": 0
+"SizeX": 1.29,
+"SizeY": 1.29,
+"Rotation": 0
 }
 ]
 }

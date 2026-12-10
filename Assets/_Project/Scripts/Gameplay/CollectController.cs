@@ -9,17 +9,17 @@ using UnityEngine;
 
 namespace TinyRoom.Gameplay
 {
-    public enum FailReason
+    public enum LoseCause
     {
         None = 0,
-        TrayFull = 2
+        HoldFull = 2
     }
 
     public class CollectController : MonoBehaviour
     {
         private const float SmartTouchRadiusDefault = 24f;
 
-        [SerializeField] private RoomView _room;
+        [SerializeField] private SceneBoard _room;
         [SerializeField] private HudView _hud;
         [SerializeField] private ItemFlights _flights;
         [SerializeField] private RoomArtLibrary _library;
@@ -34,7 +34,7 @@ namespace TinyRoom.Gameplay
         [SerializeField] private string _coveredToast = "Something is on top of it";
         [SerializeField] private string _oneSlotLeftToast = "One slot left!";
 
-        private readonly List<LevelOrderData> _orders = new List<LevelOrderData>();
+        private readonly List<StageOrderData> _orders = new List<StageOrderData>();
         private readonly List<TrayEntry> _tray = new List<TrayEntry>();
         private readonly List<int> _wantedBuffer = new List<int>();
         private Basket[] _baskets = Array.Empty<Basket>();
@@ -54,14 +54,15 @@ namespace TinyRoom.Gameplay
         private readonly bool[] _shiftPending = new bool[16];
 
         public event Action FirstMove;
-        public event Action<RoomItemModel> ItemCollected;
+        public event Action<ClutterItem> ItemCollected;
         public event Action<Vector3, bool> ItemPicked;
         public event Action TrayShrunk;
+        public event Action<ClutterItem> TrayItemLanded;
         public event Action Won;
-        public event Action<FailReason> Failed;
+        public event Action<LoseCause> Failed;
 
         public bool IsRoundActive => _isRoundActive;
-        public Func<RoomItemModel, bool> TapFilter { get; set; }
+        public Func<ClutterItem, bool> TapFilter { get; set; }
         public bool IsBusy => _pendingFlights > 0 || _pendingSequences > 0;
         public bool HasMoved { get; private set; }
 
@@ -74,7 +75,7 @@ namespace TinyRoom.Gameplay
             public int Reserved;
             public int Landed;
             public bool Closing;
-            public BasketView View;
+            public OrderBoxView View;
 
             public bool Wants(int type)
             {
@@ -84,7 +85,7 @@ namespace TinyRoom.Gameplay
 
         private class TrayEntry
         {
-            public RoomItemModel Item;
+            public ClutterItem Item;
             public bool Landed;
         }
 
@@ -95,7 +96,7 @@ namespace TinyRoom.Gameplay
                 Debug.LogError("[CollectController] Missing references.", this);
                 return;
             }
-            BasketView[] views = _hud.Baskets;
+            OrderBoxView[] views = _hud.Baskets;
             _baskets = new Basket[views.Length];
             _unlockHandlers = new Action[views.Length];
             for (int i = 0; i < views.Length; i++)
@@ -103,12 +104,12 @@ namespace TinyRoom.Gameplay
                 _baskets[i] = new Basket { Index = i, View = views[i] };
                 int index = i;
                 _unlockHandlers[i] = () => UnlockBasket(index);
-                views[i].UnlockButton.Clicked += _unlockHandlers[i];
+                views[i].OpenButton.Clicked += _unlockHandlers[i];
             }
-            TraySlotView[] slots = _hud.Slots;
+            HoldSlotView[] slots = _hud.Slots;
             for (int i = 0; i < slots.Length; i++)
             {
-                slots[i].UnlockButton.Clicked += UnlockSlot;
+                slots[i].OpenButton.Clicked += UnlockSlot;
             }
         }
 
@@ -123,29 +124,29 @@ namespace TinyRoom.Gameplay
             {
                 if (_baskets[i].View != null)
                 {
-                    _baskets[i].View.UnlockButton.Clicked -= _unlockHandlers[i];
+                    _baskets[i].View.OpenButton.Clicked -= _unlockHandlers[i];
                 }
             }
-            foreach (TraySlotView slot in _hud.Slots)
+            foreach (HoldSlotView slot in _hud.Slots)
             {
                 if (slot != null)
                 {
-                    slot.UnlockButton.Clicked -= UnlockSlot;
+                    slot.OpenButton.Clicked -= UnlockSlot;
                 }
             }
         }
 
-        public void StartRound(LevelData level)
+        public void StartRound(StageData level)
         {
             ClearRound();
-            _orders.AddRange(level.Orders);
+            _orders.AddRange(level.Requests);
             _openBaskets = Mathf.Clamp(_initialBaskets, 1, _baskets.Length);
             _openSlots = Mathf.Clamp(_initialSlots, 1, _hud.Slots.Length);
             for (int i = 0; i < _baskets.Length; i++)
             {
                 Basket basket = _baskets[i];
                 basket.Open = i < _openBaskets;
-                basket.View.ResetVisuals();
+                basket.View.ResetState();
                 if (basket.Open)
                 {
                     TakeOrder(basket);
@@ -178,11 +179,11 @@ namespace TinyRoom.Gameplay
                 basket.Type = -1;
                 basket.Total = basket.Reserved = basket.Landed = 0;
                 basket.Closing = false;
-                basket.View.ResetVisuals();
+                basket.View.ResetState();
             }
-            foreach (TraySlotView slot in _hud.Slots)
+            foreach (HoldSlotView slot in _hud.Slots)
             {
-                slot.SetWarn(false);
+                slot.SetAlert(false);
             }
             _hud.HideToast();
         }
@@ -198,7 +199,7 @@ namespace TinyRoom.Gameplay
             {
                 return;
             }
-            RoomItemModel hit = _room.ItemAt(roomPoint);
+            ClutterItem hit = _room.ItemAt(roomPoint);
             if (TapFilter != null)
             {
                 if (hit != null && TapFilter(hit) && !_room.IsCovered(hit))
@@ -216,7 +217,7 @@ namespace TinyRoom.Gameplay
                 Tap(hit);
                 return;
             }
-            RoomItemModel smart = FindSmartTouchItem(roomPoint);
+            ClutterItem smart = FindSmartTouchItem(roomPoint);
             if (smart != null)
             {
                 Tap(smart);
@@ -257,9 +258,9 @@ namespace TinyRoom.Gameplay
             }
         }
 
-        public bool CollectByBooster(RoomItemModel item)
+        public bool CollectByBooster(ClutterItem item)
         {
-            if (!CanAct() || item == null || !item.Alive || !IsWanted(item.Type))
+            if (!CanAct() || item == null || !item.IsActive || !IsWanted(item.Category))
             {
                 return false;
             }
@@ -268,12 +269,12 @@ namespace TinyRoom.Gameplay
             return true;
         }
 
-        private void Tap(RoomItemModel item)
+        private void Tap(ClutterItem item)
         {
             MarkMoved();
             if (_room.IsCovered(item))
             {
-                item.View.PlayCannotMove();
+                item.Visual.PlayBlocked();
                 AudioService.Play(SfxType.Deny, 0.3f);
                 if (!_isCoverToastShown)
                 {
@@ -282,13 +283,18 @@ namespace TinyRoom.Gameplay
                 }
                 return;
             }
-            if (!IsWanted(item.Type) && _tray.Count >= _openSlots)
+            if (!IsWanted(item.Category) && _tray.Count >= _openSlots)
             {
-                item.View.PlayCannotMove();
+                item.Visual.PlayBlocked();
                 AudioService.Play(SfxType.Deny, 0.3f);
                 return;
             }
             Collect(item);
+        }
+
+        private static bool IsMirrored(ClutterItem item)
+        {
+            return (item.Size.x < 0f) != (item.Size.y < 0f);
         }
 
         private void MarkMoved()
@@ -301,20 +307,20 @@ namespace TinyRoom.Gameplay
             FirstMove?.Invoke();
         }
 
-        private RoomItemModel FindSmartTouchItem(Vector2 roomPoint)
+        private ClutterItem FindSmartTouchItem(Vector2 roomPoint)
         {
             if (_smartTouchRadius <= 0f)
             {
                 return null;
             }
             FillWantedTypes(_wantedBuffer);
-            RoomItemModel best = null;
+            ClutterItem best = null;
             float bestDistance = _smartTouchRadius;
-            IReadOnlyList<RoomItemModel> items = _room.Items;
+            IReadOnlyList<ClutterItem> items = _room.Items;
             for (int i = items.Count - 1; i >= 0; i--)
             {
-                RoomItemModel item = items[i];
-                if (!item.Alive || !_wantedBuffer.Contains(item.Type))
+                ClutterItem item = items[i];
+                if (!item.IsActive || !_wantedBuffer.Contains(item.Category))
                 {
                     continue;
                 }
@@ -324,7 +330,7 @@ namespace TinyRoom.Gameplay
                 {
                     continue;
                 }
-                float distance = RoomGeometry.DistanceTo(roomPoint, item.Poly);
+                float distance = ShapeMath.DistanceToShape(roomPoint, item.Poly);
                 if (distance <= bestDistance && !_room.IsCovered(item))
                 {
                     best = item;
@@ -334,40 +340,47 @@ namespace TinyRoom.Gameplay
             return best;
         }
 
-        private void Collect(RoomItemModel item)
+        private void Collect(ClutterItem item)
         {
-            Vector3 from = _room.RoomToWorld(item.Position);
+            Vector3 from = _room.RoomToWorld(item.Pos);
             float worldScale = _room.WorldScale;
-            var fromScale = new Vector2(item.Scale.x * worldScale, item.Scale.y * worldScale);
+            Vector2 pose = item.Size;
+            float angle = item.Rotation;
+            if (pose.y < 0f)
+            {
+                pose = -pose;
+                angle += 180f;
+            }
+            var fromScale = new Vector2(pose.x * worldScale, pose.y * worldScale);
             _room.Remove(item);
             ItemCollected?.Invoke(item);
 
-            Basket basket = PickBasket(item.Type);
+            Basket basket = PickBasket(item.Category);
             ItemPicked?.Invoke(from, basket != null);
             if (basket != null)
             {
                 basket.Reserved++;
                 AudioService.Play(SfxType.ItemTapBasket);
                 _hud.PlayCorrect(from);
-                FlyToBasket(item, basket, from, item.Angle, fromScale, 0f);
+                FlyToBasket(item, basket, from, angle, fromScale, 0f);
                 return;
             }
 
             var entry = new TrayEntry { Item = item };
             _tray.Add(entry);
             int slotIndex = _tray.Count - 1;
-            TraySlotView slot = _hud.Slots[Mathf.Min(slotIndex, _hud.Slots.Length - 1)];
+            HoldSlotView slot = _hud.Slots[Mathf.Min(slotIndex, _hud.Slots.Length - 1)];
             _pendingFlights++;
             AudioService.Play(SfxType.ItemTapTray);
-            _flights.FlyToSlot(item.Sprite, from, item.Angle, fromScale, slot.ItemTarget, slot.IconWorldSize, 0f, () => LandInTray(entry));
+            _flights.FlyToSlot(item.Art, from, angle, fromScale, slot.ItemTarget, slot.IconWorldSize, 0f, () => LandInTray(entry));
             RefreshTrayWarning();
         }
 
-        private void FlyToBasket(RoomItemModel item, Basket basket, Vector3 from, float angle, Vector2 fromScale, float delay)
+        private void FlyToBasket(ClutterItem item, Basket basket, Vector3 from, float angle, Vector2 fromScale, float delay)
         {
             _pendingFlights++;
-            BasketView view = basket.View;
-            _flights.FlyToBasket(item.Sprite, from, angle, fromScale, view.Mouth, view.RowRoot, view.TargetSize, delay, null, () => LandInBasket(basket));
+            OrderBoxView view = basket.View;
+            _flights.FlyToBasket(item.Art, from, angle, fromScale, view.Opening, view.RowRoot, view.TargetSize, delay, null, () => LandInBasket(basket));
         }
 
         private Basket PickBasket(int type)
@@ -387,7 +400,7 @@ namespace TinyRoom.Gameplay
         {
             _pendingFlights--;
             basket.Landed++;
-            basket.View.SetCount(basket.Landed, basket.Total);
+            basket.View.SetProgress(basket.Landed, basket.Total);
             basket.View.SquashOnEnter();
             AudioService.Play(SfxType.ItemLandBasket, 0.05f);
             if (basket.Landed >= basket.Total)
@@ -405,12 +418,12 @@ namespace TinyRoom.Gameplay
             int index = _tray.IndexOf(entry);
             if (index >= 0 && index < _hud.Slots.Length)
             {
-                _hud.Slots[index].PlayLand();
+                _hud.Slots[index].PlayReceive();
             }
             AudioService.Play(SfxType.ItemLandTray, 0.05f);
             RefreshTray();
 
-            Basket basket = PickBasket(entry.Item.Type);
+            Basket basket = PickBasket(entry.Item.Category);
             if (basket != null)
             {
                 PullFromTray(basket);
@@ -420,7 +433,25 @@ namespace TinyRoom.Gameplay
                 _isOneSlotToastShown = true;
                 _hud.ShowToast(_oneSlotLeftToast);
             }
+            if (_tray.Contains(entry))
+            {
+                TrayItemLanded?.Invoke(entry.Item);
+            }
             CheckEnd();
+        }
+
+        public bool TryGetTraySlot(ClutterItem item, out HoldSlotView slot)
+        {
+            for (int i = 0; i < _tray.Count && i < _hud.Slots.Length; i++)
+            {
+                if (_tray[i].Item == item && _tray[i].Landed)
+                {
+                    slot = _hud.Slots[i];
+                    return true;
+                }
+            }
+            slot = null;
+            return false;
         }
 
         private void CompleteBasket(Basket basket)
@@ -428,7 +459,7 @@ namespace TinyRoom.Gameplay
             basket.Closing = true;
             _completedOrders++;
             _pendingSequences++;
-            basket.View.PlayComplete().OnComplete(() =>
+            basket.View.PlayFilled().OnComplete(() =>
             {
                 _pendingSequences--;
                 basket.Closing = false;
@@ -437,14 +468,14 @@ namespace TinyRoom.Gameplay
                 {
                     RefreshBasket(basket);
                     AudioService.Play(SfxType.BasketAppear);
-                    basket.View.PlayNewOrder();
+                    basket.View.PlayNextOrder();
                     PullFromTray(basket);
                     RefreshBaskets();
                     CheckEnd();
                     return;
                 }
                 _pendingSequences++;
-                basket.View.ResetVisuals();
+                basket.View.ResetState();
                 Vector3 p = basket.View.transform.localPosition;
                 basket.View.transform.DOLocalMoveX(p.x + _rowExitDistance, _rowExitDuration).SetEase(Ease.InBack)
                     .SetLink(basket.View.gameObject).OnComplete(() =>
@@ -463,9 +494,9 @@ namespace TinyRoom.Gameplay
             basket.Landed = 0;
             if (_nextOrder < _orders.Count)
             {
-                LevelOrderData order = _orders[_nextOrder++];
-                basket.Type = order.Type;
-                basket.Total = order.Count;
+                StageOrderData order = _orders[_nextOrder++];
+                basket.Type = order.Category;
+                basket.Total = order.Amount;
             }
             else
             {
@@ -480,12 +511,12 @@ namespace TinyRoom.Gameplay
             for (int i = 0; i < _tray.Count && basket.Wants(basket.Type);)
             {
                 TrayEntry entry = _tray[i];
-                if (!entry.Landed || entry.Item.Type != basket.Type)
+                if (!entry.Landed || entry.Item.Category != basket.Type)
                 {
                     i++;
                     continue;
                 }
-                TraySlotView slot = _hud.Slots[Mathf.Min(i, _hud.Slots.Length - 1)];
+                HoldSlotView slot = _hud.Slots[Mathf.Min(i, _hud.Slots.Length - 1)];
                 Vector3 from = slot.ItemTarget;
                 for (int k = i + 1; k < _tray.Count && k < _hud.Slots.Length; k++)
                 {
@@ -493,9 +524,9 @@ namespace TinyRoom.Gameplay
                     _shiftPending[k - 1] = true;
                 }
                 float size = slot.IconWorldSize;
-                Vector2 spriteSize = entry.Item.Sprite != null ? (Vector2)entry.Item.Sprite.bounds.size : Vector2.one;
+                Vector2 spriteSize = entry.Item.Art != null ? (Vector2)entry.Item.Art.bounds.size : Vector2.one;
                 float uniform = size / Mathf.Max(spriteSize.x, spriteSize.y, 0.0001f);
-                var fromScale = new Vector2(Mathf.Sign(entry.Item.Scale.x) * uniform, Mathf.Sign(entry.Item.Scale.y) * uniform);
+                var fromScale = new Vector2(IsMirrored(entry.Item) ? -uniform : uniform, uniform);
                 _tray.RemoveAt(i);
                 basket.Reserved++;
                 FlyToBasket(entry.Item, basket, from, 0f, fromScale, 0.08f);
@@ -509,7 +540,7 @@ namespace TinyRoom.Gameplay
                 {
                     if (_shiftPending[k] && k < _tray.Count && _tray[k].Landed)
                     {
-                        _hud.Slots[k].PlayShiftFrom(_shiftFrom[k]);
+                        _hud.Slots[k].PlaySlideFrom(_shiftFrom[k]);
                     }
                     _shiftPending[k] = false;
                 }
@@ -525,14 +556,14 @@ namespace TinyRoom.Gameplay
             Basket basket = _baskets[index];
             if (basket.Open || _nextOrder >= _orders.Count)
             {
-                basket.View.PlayDeny();
+                basket.View.PlayReject();
                 return;
             }
             basket.Open = true;
             _openBaskets++;
             TakeOrder(basket);
             RefreshBasket(basket);
-            basket.View.PlayUnlock();
+            basket.View.PlayOpen();
             AudioService.Play(SfxType.Unlock);
             PullFromTray(basket);
             RefreshBaskets();
@@ -546,8 +577,8 @@ namespace TinyRoom.Gameplay
                 return;
             }
             _openSlots++;
-            _hud.Slots[_openSlots - 1].SetLocked(false);
-            _hud.Slots[_openSlots - 1].PlayUnlock();
+            _hud.Slots[_openSlots - 1].SetSealed(false);
+            _hud.Slots[_openSlots - 1].PlayOpen();
             AudioService.Play(SfxType.Unlock);
             _isOneSlotToastShown = false;
             RefreshTray();
@@ -571,20 +602,20 @@ namespace TinyRoom.Gameplay
             {
                 if (_nextOrder < _orders.Count)
                 {
-                    basket.View.ShowLocked();
+                    basket.View.ShowSealed();
                 }
                 else
                 {
-                    basket.View.ShowEmpty();
+                    basket.View.ShowIdle();
                 }
                 return;
             }
             if (basket.Type < 0)
             {
-                basket.View.ShowEmpty();
+                basket.View.ShowIdle();
                 return;
             }
-            basket.View.ShowOrder(_library.GetTypeName(basket.Type), basket.Landed, basket.Total);
+            basket.View.ShowRequest(_library.GetTypeName(basket.Type), basket.Landed, basket.Total);
         }
 
         private void UpdateBasketRow(bool animate)
@@ -611,11 +642,11 @@ namespace TinyRoom.Gameplay
 
         private void RefreshTray()
         {
-            TraySlotView[] slots = _hud.Slots;
+            HoldSlotView[] slots = _hud.Slots;
             for (int i = 0; i < slots.Length; i++)
             {
                 bool locked = i >= _openSlots;
-                slots[i].SetLocked(locked);
+                slots[i].SetSealed(locked);
                 if (locked)
                 {
                     continue;
@@ -623,11 +654,11 @@ namespace TinyRoom.Gameplay
                 TrayEntry entry = i < _tray.Count ? _tray[i] : null;
                 if (entry != null && entry.Landed)
                 {
-                    slots[i].SetItem(entry.Item.Sprite, entry.Item.Scale.x < 0f, entry.Item.Scale.y < 0f);
+                    slots[i].SetIcon(entry.Item.Art, IsMirrored(entry.Item), false);
                 }
                 else
                 {
-                    slots[i].SetItem(null, false, false);
+                    slots[i].SetIcon(null, false, false);
                 }
             }
             RefreshTrayWarning();
@@ -645,10 +676,10 @@ namespace TinyRoom.Gameplay
             {
                 AudioService.Play(SfxType.TrayWarning, 0.3f);
             }
-            TraySlotView[] slots = _hud.Slots;
+            HoldSlotView[] slots = _hud.Slots;
             for (int i = 0; i < slots.Length; i++)
             {
-                slots[i].SetWarn(warn && i < _openSlots);
+                slots[i].SetAlert(warn && i < _openSlots);
             }
         }
 
@@ -699,7 +730,7 @@ namespace TinyRoom.Gameplay
             if (_tray.Count >= _openSlots)
             {
                 _isRoundActive = false;
-                _endDelay = DOTween.Sequence().AppendInterval(0.35f).OnComplete(() => Failed?.Invoke(FailReason.TrayFull)).SetLink(gameObject);
+                _endDelay = DOTween.Sequence().AppendInterval(0.35f).OnComplete(() => Failed?.Invoke(LoseCause.HoldFull)).SetLink(gameObject);
             }
         }
     }

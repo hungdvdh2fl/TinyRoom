@@ -7,12 +7,12 @@ using UnityEngine;
 
 namespace TinyRoom.Gameplay
 {
-    public enum GameState
+    public enum PlayPhase
     {
         None = 0,
-        Play = 1,
-        Won = 2,
-        Fail = 3
+        Active = 1,
+        Cleared = 2,
+        Lost = 3
     }
 
     public class GameController : MonoBehaviour
@@ -20,17 +20,18 @@ namespace TinyRoom.Gameplay
         private const string LevelPrefsKey = "TinyRoom.LevelIndex";
 
         [SerializeField] private RoomArtLibrary _library;
-        [SerializeField] private RoomView _room;
+        [SerializeField] private SceneBoard _room;
         [SerializeField] private CollectController _collect;
         [SerializeField] private BoosterController _boosters;
         [SerializeField] private GameInput _input;
         [SerializeField] private HudView _hud;
-        [SerializeField] private BoosterBarView _boosterBar;
+        [SerializeField] private PowerUpDock _boosterBar;
         [SerializeField] private AudioService _audio;
         [SerializeField] private FeedbackController _feedback;
         [SerializeField] private TutorialController _tutorial;
         [SerializeField] private HintController _hint;
-        [SerializeField] private RoomClearView _roomClear;
+        [SerializeField] private TrayTooltipController _trayTooltip;
+        [SerializeField] private StageClearFx _roomClear;
         [SerializeField] private DialogView _winDialog;
         [SerializeField] private DialogView _failDialog;
         [SerializeField] private DialogView _pauseDialog;
@@ -46,9 +47,9 @@ namespace TinyRoom.Gameplay
         [SerializeField] private string _pauseTitle = "Paused";
         [SerializeField] private string _quitLabel = "Retry";
 
-        private LevelData _level;
+        private StageData _level;
         private int _levelIndex;
-        private GameState _state;
+        private PlayPhase _state;
         private bool _isPaused;
         private Tween _tourDelayTween;
 
@@ -96,7 +97,7 @@ namespace TinyRoom.Gameplay
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && _state == GameState.Play && !_isPaused && _collect.HasMoved)
+            if (paused && _state == PlayPhase.Active && !_isPaused && _collect.HasMoved)
             {
                 OnPauseClicked();
             }
@@ -112,7 +113,7 @@ namespace TinyRoom.Gameplay
             _level = _library.LoadLevel(index);
             if (_level == null)
             {
-                _state = GameState.None;
+                _state = PlayPhase.None;
                 return;
             }
             PlayerPrefs.SetInt(LevelPrefsKey, index);
@@ -121,19 +122,20 @@ namespace TinyRoom.Gameplay
             _room.Build(_level, _library);
             _collect.StartRound(_level);
             _boosters.ResetForRound();
-            int levelNumber = _level.LevelNumber > 0 ? _level.LevelNumber : index + 1;
+            int levelNumber = _level.StageNo > 0 ? _level.StageNo : index + 1;
             _hud.SetLevel(levelNumber);
-            ApplyDifficultyTheme(_level.Difficulty);
-            _state = GameState.Play;
+            ApplyDifficultyTheme(_level.Tier);
+            _state = PlayPhase.Active;
             _input.ModalRoot = null;
             _input.RoomEnabled = true;
             if (_boosterBar != null)
             {
-                _boosterBar.PlayEntrance();
+                _boosterBar.PlayIntro();
             }
             if (_feedback != null) _feedback.StartRound();
             if (_tutorial != null) _tutorial.Prepare(_level);
             if (_hint != null) _hint.BeginRound();
+            if (_trayTooltip != null) _trayTooltip.BeginRound();
             _tourDelayTween?.Kill();
             _tourDelayTween = null;
             if (levelNumber >= _tourMinLevel)
@@ -145,7 +147,7 @@ namespace TinyRoom.Gameplay
         private void PlayTour()
         {
             _tourDelayTween = null;
-            if (_state == GameState.Play && !_collect.HasMoved)
+            if (_state == PlayPhase.Active && !_collect.HasMoved)
             {
                 _room.PlayTour();
             }
@@ -168,7 +170,7 @@ namespace TinyRoom.Gameplay
 
         private void OnRoomTapped(Vector2 roomPoint)
         {
-            if (_state != GameState.Play || _isPaused)
+            if (_state != PlayPhase.Active || _isPaused)
             {
                 return;
             }
@@ -183,7 +185,7 @@ namespace TinyRoom.Gameplay
 
         private void OnWon()
         {
-            _state = GameState.Won;
+            _state = PlayPhase.Cleared;
             _boosters.CancelArmed();
             StopRoundHelpers();
             if (_tutorial != null) _tutorial.SaveDoneOnWin();
@@ -200,7 +202,7 @@ namespace TinyRoom.Gameplay
 
         private void ShowWinDialog()
         {
-            if (_state != GameState.Won)
+            if (_state != PlayPhase.Cleared)
             {
                 return;
             }
@@ -213,12 +215,13 @@ namespace TinyRoom.Gameplay
         {
             if (_feedback != null) _feedback.StopRound();
             if (_hint != null) _hint.StopRound();
+            if (_trayTooltip != null) _trayTooltip.StopRound();
             if (_tutorial != null) _tutorial.Stop();
         }
 
-        private void OnFailed(FailReason reason)
+        private void OnFailed(LoseCause reason)
         {
-            _state = GameState.Fail;
+            _state = PlayPhase.Lost;
             _boosters.CancelArmed();
             StopRoundHelpers();
             AudioService.Play(SfxType.LevelFail);
@@ -228,7 +231,7 @@ namespace TinyRoom.Gameplay
 
         private void OnPauseClicked()
         {
-            if (_state != GameState.Play || _isPaused)
+            if (_state != PlayPhase.Active || _isPaused)
             {
                 return;
             }
@@ -241,7 +244,7 @@ namespace TinyRoom.Gameplay
         {
             SetPaused(false);
             _input.ModalRoot = null;
-            _input.RoomEnabled = _state == GameState.Play;
+            _input.RoomEnabled = _state == PlayPhase.Active;
         }
 
         private void Restart()

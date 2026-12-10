@@ -9,15 +9,17 @@ namespace TinyRoom.Gameplay
 {
     public class TutorialController : MonoBehaviour
     {
-        private const string TapTutorialKey = "LEVEL_TAP_TUTORIAL";
-        private const string PinchTutorialKey = "LEVEL_PINCH_TUTORIAL";
+        private const string TapTutorialKey = "TinyRoom.TapGuideDone";
+        private const string PinchTutorialKey = "TinyRoom.PinchGuideDone";
+        private const string LegacyTapTutorialKey = "LEVEL_TAP_TUTORIAL";
+        private const string LegacyPinchTutorialKey = "LEVEL_PINCH_TUTORIAL";
         private const int TapTutorialLevel = 1;
         private const int PinchTutorialLevel = 2;
         private const float ShowDelay = 0.5f;
         private const int TextCollectLimit = 3;
         private const float ScreenMargin = 0.2f;
 
-        [SerializeField] private RoomView _room;
+        [SerializeField] private SceneBoard _room;
         [SerializeField] private CollectController _collect;
         [SerializeField] private GameInput _input;
         [SerializeField] private TutorialView _view;
@@ -25,7 +27,7 @@ namespace TinyRoom.Gameplay
         [SerializeField] private string _tapMessage = "Tap the highlighted items to fill the order!";
         [SerializeField] private string _pinchMessage = "Pinch with two fingers to zoom in!";
 
-        private readonly List<RoomItemModel> _targets = new List<RoomItemModel>();
+        private readonly List<ClutterItem> _targets = new List<ClutterItem>();
         private int _orderType = -1;
         private int _orderCount;
         private int _collected;
@@ -55,22 +57,22 @@ namespace TinyRoom.Gameplay
             if (_input != null) _input.Zoomed -= OnZoomed;
         }
 
-        public void Prepare(LevelData level)
+        public void Prepare(StageData level)
         {
             Stop();
             _pendingDoneKey = null;
-            int number = level.LevelNumber;
-            if (number == TapTutorialLevel && PlayerPrefs.GetInt(TapTutorialKey, 0) == 0 && level.Orders.Count > 0)
+            int number = level.StageNo;
+            if (number == TapTutorialLevel && !IsDone(TapTutorialKey, LegacyTapTutorialKey) && level.Requests.Count > 0)
             {
-                _orderType = level.Orders[0].Type;
-                _orderCount = level.Orders[0].Count;
+                _orderType = level.Requests[0].Category;
+                _orderCount = level.Requests[0].Amount;
                 _collected = 0;
                 _isTapActive = true;
                 _collect.TapFilter = IsTarget;
                 SetButtonsBlocked(true);
                 _delay = DOVirtual.DelayedCall(ShowDelay, ShowTap).SetLink(gameObject);
             }
-            else if (number == PinchTutorialLevel && PlayerPrefs.GetInt(PinchTutorialKey, 0) == 0)
+            else if (number == PinchTutorialLevel && !IsDone(PinchTutorialKey, LegacyPinchTutorialKey))
             {
                 _isPinchActive = true;
                 _delay = DOVirtual.DelayedCall(ShowDelay, ShowPinch).SetLink(gameObject);
@@ -81,9 +83,9 @@ namespace TinyRoom.Gameplay
         {
             _delay?.Kill();
             _delay = null;
-            foreach (RoomItemModel item in _targets)
+            foreach (ClutterItem item in _targets)
             {
-                if (item.View != null) item.View.SetHighlighted(false);
+                if (item.Visual != null) item.Visual.SetHighlighted(false);
             }
             _targets.Clear();
             _isTapActive = false;
@@ -105,15 +107,29 @@ namespace TinyRoom.Gameplay
             }
         }
 
-        private bool IsTarget(RoomItemModel item)
+        private static bool IsDone(string key, string legacyKey)
         {
-            return item.Type == _orderType;
+            if (PlayerPrefs.GetInt(key, 0) != 0)
+            {
+                return true;
+            }
+            if (PlayerPrefs.GetInt(legacyKey, 0) == 0)
+            {
+                return false;
+            }
+            PlayerPrefs.SetInt(key, 1);
+            return true;
+        }
+
+        private bool IsTarget(ClutterItem item)
+        {
+            return item.Category == _orderType;
         }
 
         private void ShowTap()
         {
             RefreshTargets();
-            RoomItemModel target = PickTarget();
+            ClutterItem target = PickTarget();
             if (target == null)
             {
                 FinishTap();
@@ -145,15 +161,15 @@ namespace TinyRoom.Gameplay
             _view.Hide();
         }
 
-        private void OnItemCollected(RoomItemModel item)
+        private void OnItemCollected(ClutterItem item)
         {
-            if (!_isTapActive || item.Type != _orderType)
+            if (!_isTapActive || item.Category != _orderType)
             {
                 return;
             }
-            if (item.View != null)
+            if (item.Visual != null)
             {
-                item.View.SetHighlighted(false);
+                item.Visual.SetHighlighted(false);
             }
             _targets.Remove(item);
             _collected++;
@@ -162,7 +178,7 @@ namespace TinyRoom.Gameplay
                 FinishTap();
                 return;
             }
-            RoomItemModel next = PickTarget();
+            ClutterItem next = PickTarget();
             if (next == null)
             {
                 FinishTap();
@@ -189,23 +205,23 @@ namespace TinyRoom.Gameplay
         private void RefreshTargets()
         {
             _targets.Clear();
-            foreach (RoomItemModel item in _room.Items)
+            foreach (ClutterItem item in _room.Items)
             {
-                if (item.Alive && item.Type == _orderType)
+                if (item.IsActive && item.Category == _orderType)
                 {
                     _targets.Add(item);
-                    if (item.View != null) item.View.SetHighlighted(true);
+                    if (item.Visual != null) item.Visual.SetHighlighted(true);
                 }
             }
         }
 
-        private RoomItemModel PickTarget()
+        private ClutterItem PickTarget()
         {
-            RoomItemModel fallback = null;
+            ClutterItem fallback = null;
             for (int i = _targets.Count - 1; i >= 0; i--)
             {
-                RoomItemModel item = _targets[i];
-                if (!item.Alive || _room.IsCovered(item))
+                ClutterItem item = _targets[i];
+                if (!item.IsActive || _room.IsCovered(item))
                 {
                     continue;
                 }
@@ -225,7 +241,7 @@ namespace TinyRoom.Gameplay
             return fallback;
         }
 
-        private bool IsOnScreen(RoomItemModel item)
+        private bool IsOnScreen(ClutterItem item)
         {
             Camera cam = _room.Camera;
             Vector3 world = _room.RoomToWorld(item.Bounds.center);

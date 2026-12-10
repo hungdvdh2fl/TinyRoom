@@ -4,39 +4,39 @@ using System.Collections.Generic;
 namespace TinyRoom.Data
 {
     [Serializable]
-    public class LevelData
+    public class StageData
     {
         public const float DefaultTimeLimit = 120f;
 
-        public int LevelNumber;
-        public string Title;
-        public string Background;
-        public float TimeLimit;
-        public int Difficulty;
-        public float PlayAreaWidth;
-        public List<LevelOrderData> Orders = new List<LevelOrderData>();
-        public List<RoomItemData> Items = new List<RoomItemData>();
+        public int StageNo;
+        public string Label;
+        public string Backdrop;
+        public float TimeCap;
+        public int Tier;
+        public float BoardWidth;
+        public List<StageOrderData> Requests = new List<StageOrderData>();
+        public List<ClutterItemData> Pieces = new List<ClutterItemData>();
 
-        public float EffectiveTimeLimit => TimeLimit > 0f ? TimeLimit : DefaultTimeLimit;
+        public float EffectiveTimeLimit => TimeCap > 0f ? TimeCap : DefaultTimeLimit;
     }
 
     [Serializable]
-    public class LevelOrderData
+    public class StageOrderData
     {
-        public int Type;
-        public int Count;
+        public int Category;
+        public int Amount;
     }
 
     [Serializable]
-    public class RoomItemData
+    public class ClutterItemData
     {
-        public string Id;
-        public string Kind;
+        public string Key;
+        public string Variant;
         public float X;
         public float Y;
-        public float ScaleX;
-        public float ScaleY;
-        public float Angle;
+        public float SizeX;
+        public float SizeY;
+        public float Rotation;
     }
 
     [Serializable]

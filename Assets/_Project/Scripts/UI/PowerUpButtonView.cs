@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TinyRoom.UI
 {
-    public class BoosterButtonView : MonoBehaviour
+    public class PowerUpButtonView : MonoBehaviour
     {
         [SerializeField] private SpriteButton _button;
         [SerializeField] private GameObject _countBadge;
@@ -25,7 +25,7 @@ namespace TinyRoom.UI
         {
             if (_button == null || _countBadge == null || _countText == null)
             {
-                Debug.LogError("[BoosterButtonView] Missing references.", this);
+                Debug.LogError("[PowerUpButtonView] Missing references.", this);
             }
             if (_icon != null)
             {

@@ -18,14 +18,16 @@ namespace TinyRoom.Editor
     public static class GameplaySceneBuilder
     {
         private const string Root = "Assets/_Project/";
-        private const string RipRoot = Root + "Art/RefRip/";
-        private const string AudioFolder = Root + "Audio/Ref/";
-        private const string UiSpriteFolder = Root + "Art/Ref/UI";
-        private const string ItemSpriteFolder = Root + "Art/Ref/Items";
-        private const string BackgroundFolder = Root + "Art/Ref/Backgrounds";
+        private const string RefGameRoot = Root + "RefGame/";
+        private const string RipRoot = RefGameRoot + "RefRip/";
+        private const string AudioFolder = RefGameRoot + "Audio/";
+        private const string UiSpriteFolder = RefGameRoot + "Ref/UI";
+        private const string ItemSpriteFolder = RefGameRoot + "Ref/Items";
+        private const string BackgroundFolder = RefGameRoot + "Ref/Backgrounds";
         private const string LibraryPath = Root + "ScriptableObjects/RoomArtLibrary.asset";
         private const string ItemPrefabPath = Root + "Prefabs/RoomItem.prefab";
         private const string FlightPrefabPath = Root + "Prefabs/ItemFlight.prefab";
+        private const string OutlineMaterialPath = Root + "Art/Shaders/ItemOutline.mat";
         private const string ScenePath = Root + "Scenes/Gameplay.unity";
         private const int DialogSortingOrder = 1000;
 
@@ -50,11 +52,11 @@ namespace TinyRoom.Editor
 
             _uiSprites = LoadSprites(UiSpriteFolder).ToDictionary(s => s.name, s => s);
             RoomArtLibrary library = EnsureLibrary();
-            RoomItemView itemPrefab = EnsureItemPrefab();
+            ClutterItemView itemPrefab = EnsureItemPrefab();
             SpriteRenderer flightPrefab = EnsureFlightPrefab();
 
             Camera camera = CreateCamera();
-            RoomView room = CreateRoom(camera, itemPrefab);
+            SceneBoard room = CreateRoom(camera, itemPrefab);
 
             var ui = new GameObject("UI").transform;
             GameObject levelScene = InstantiateUnpacked(RipRoot + "Res/LevelScenePrefab.prefab", null);
@@ -67,16 +69,17 @@ namespace TinyRoom.Editor
             DestroyChildren(boosterBar, "MagicHandArmedText");
 
             HudView hud = SetupHud(top);
-            BoosterButtonView magnifier = SetupBooster(boosterBar.Find("MagnifierButton"));
-            BoosterButtonView magicWand = SetupBooster(boosterBar.Find("MagicWandButton"));
-            BoosterButtonView magicHand = SetupBooster(boosterBar.Find("MagicHandButton"));
-            var barView = boosterBar.gameObject.AddComponent<BoosterBarView>();
+            PowerUpButtonView magnifier = SetupBooster(boosterBar.Find("MagnifierButton"));
+            PowerUpButtonView magicWand = SetupBooster(boosterBar.Find("MagicWandButton"));
+            PowerUpButtonView magicHand = SetupBooster(boosterBar.Find("MagicHandButton"));
+            var barView = boosterBar.gameObject.AddComponent<PowerUpDock>();
             Set(barView, "_camera", camera);
             SetArray(barView, "_buttons", new Object[] { magnifier.transform, magicWand.transform, magicHand.transform });
 
-            RoomClearView roomClear = SetupRoomClear(ui, camera, top, boosterBar);
+            StageClearFx roomClear = SetupRoomClear(ui, camera, top, boosterBar);
             TutorialView tutorialView = SetupTutorialView(ui);
             TutorialHandView hintHand = SetupHintHand(ui);
+            TrayTooltipView trayTooltipView = SetupTrayTooltip(ui, camera);
 
             var dialogs = new GameObject("Dialogs").transform;
             DialogView win = SetupWinDialog(InstantiateDialog("LevelWinDialog", dialogs, "Root/Particles", "Root/Reward", "Root/DialogMultiplierTag"));
@@ -87,7 +90,7 @@ namespace TinyRoom.Editor
             var flights = new GameObject("Flights").AddComponent<ItemFlights>();
             flights.transform.SetParent(game.transform, false);
             Set(flights, "_flightPrefab", flightPrefab);
-            Set(flights, "_trailPrefab", LoadPrefabComponent<ParticleSystem>(RipRoot + "GameObject/ItemFlyTrail.prefab"));
+            Set(flights, "_trailPrefab", LoadPrefabComponent<ParticleSystem>(Root + "Art/VFX/ItemFlyTrail.prefab"));
             Set(flights, "_enterStarsPrefab", LoadPrefabComponent<ParticleSystem>(RipRoot + "GameObject/ItemFlyEnterStars.prefab"));
 
             GameObject wandStar = InstantiateUnpacked(RipRoot + "GameObject/MagicWandStar.prefab", game.transform);
@@ -156,6 +159,11 @@ namespace TinyRoom.Editor
             Set(hint, "_input", input);
             Set(hint, "_hand", hintHand);
 
+            var trayTooltip = game.AddComponent<TrayTooltipController>();
+            Set(trayTooltip, "_collect", collect);
+            Set(trayTooltip, "_library", library);
+            Set(trayTooltip, "_view", trayTooltipView);
+
             var controller = game.AddComponent<GameController>();
             Set(controller, "_library", library);
             Set(controller, "_room", room);
@@ -168,12 +176,14 @@ namespace TinyRoom.Editor
             Set(controller, "_feedback", feedback);
             Set(controller, "_tutorial", tutorial);
             Set(controller, "_hint", hint);
+            Set(controller, "_trayTooltip", trayTooltip);
             Set(controller, "_roomClear", roomClear);
             Set(controller, "_winDialog", win);
             Set(controller, "_failDialog", fail);
             Set(controller, "_pauseDialog", pause);
             SetArray(controller, "_difficultyThemes", SetupDifficultyThemes(top, pause.transform));
 
+            RenameSceneObjects(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuild();
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
@@ -239,7 +249,7 @@ namespace TinyRoom.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(RipRoot + "Sprite/" + name + ".asset");
         }
 
-        private static RoomClearView SetupRoomClear(Transform ui, Camera camera, Transform top, Transform boosterBar)
+        private static StageClearFx SetupRoomClear(Transform ui, Camera camera, Transform top, Transform boosterBar)
         {
             GameObject go = InstantiateUnpacked(RipRoot + "Res/RoomClear.prefab", ui);
             if (!go.TryGetComponent(out SortingGroup group))
@@ -247,7 +257,7 @@ namespace TinyRoom.Editor
                 group = go.AddComponent<SortingGroup>();
             }
             group.sortingOrder = 900;
-            var view = go.AddComponent<RoomClearView>();
+            var view = go.AddComponent<StageClearFx>();
             Set(view, "_camera", camera);
             Set(view, "_title", go.transform.Find("Title"));
             foreach (TextMeshPro text in go.transform.Find("Title").GetComponentsInChildren<TextMeshPro>(true))
@@ -265,11 +275,11 @@ namespace TinyRoom.Editor
             for (int i = 0; i < 2; i++)
             {
                 SerializedProperty e = emitters.GetArrayElementAtIndex(i);
-                e.FindPropertyRelative("System").objectReferenceValue = systems[i] != null ? systems[i].GetComponent<ParticleSystem>() : null;
-                e.FindPropertyRelative("Delay").floatValue = delays[i];
-                e.FindPropertyRelative("Count").intValue = counts[i];
-                e.FindPropertyRelative("OverrideColor").boolValue = true;
-                e.FindPropertyRelative("Color").colorValue = new Color(1f, 0.85f, 0.42f, 0.7f);
+                e.FindPropertyRelative("Particles").objectReferenceValue = systems[i] != null ? systems[i].GetComponent<ParticleSystem>() : null;
+                e.FindPropertyRelative("StartDelay").floatValue = delays[i];
+                e.FindPropertyRelative("Amount").intValue = counts[i];
+                e.FindPropertyRelative("UseTint").boolValue = true;
+                e.FindPropertyRelative("Tint").colorValue = new Color(1f, 0.85f, 0.42f, 0.7f);
             }
             so.ApplyModifiedPropertiesWithoutUndo();
             return view;
@@ -310,6 +320,102 @@ namespace TinyRoom.Editor
             go.name = "HintHand";
             go.AddComponent<SortingGroup>().sortingOrder = 550;
             TutorialHandView view = SetupHand(go.transform);
+            go.SetActive(false);
+            return view;
+        }
+
+        private static readonly Dictionary<string, string> SceneObjectNames = new Dictionary<string, string>
+        {
+            { "Top", "TopBar" }, { "RoomHud", "OrderPanel" }, { "Baskets", "OrderBoxes" },
+            { "Basket0", "OrderBox0" }, { "Basket1", "OrderBox1" }, { "Basket2", "OrderBox2" },
+            { "Tray", "HoldBar" }, { "Slot0", "HoldSlot0" }, { "Slot1", "HoldSlot1" }, { "Slot2", "HoldSlot2" }, { "Slot3", "HoldSlot3" },
+            { "Slot4", "HoldSlot4" }, { "Slot5", "HoldSlot5" }, { "Slot6", "HoldSlot6" },
+            { "BoosterBar", "PowerUpDock" }, { "MagnifierButton", "LensButton" }, { "MagicWandButton", "WandButton" },
+            { "MagicHandButton", "GrabButton" }, { "MagicWandStar", "WandStar" },
+            { "LevelNumber", "StageLabel" }, { "PauseButton", "MenuButton" }, { "ToastRoot", "NoticeRoot" }, { "CoveredToast", "Notice" },
+            { "TimerView", "TimerPanel" }, { "NewTimerSetup", "TimerSetup" }, { "FreezeTimerFrame", "TimerFreezeFrame" },
+            { "FreezeTimerBackground", "TimerFreezeBack" }, { "TimerBase", "TimerBack" }, { "TimerBaseLeft", "TimerBackLeft" },
+            { "TimerBaseRight", "TimerBackRight" }, { "TimerFill", "TimerBar" }, { "TimerFreezeFill", "TimerFreezeBar" },
+            { "TimerInnerFiller", "TimerInner" }, { "MinuteText", "MinutesLabel" }, { "SecondsText", "SecondsLabel" },
+            { ":", "Colon" }, { "TextParent", "TextGroup" },
+            { "Room", "SceneBoard" }, { "Items", "Pieces" }, { "RoomClear", "StageClearFx" },
+            { "LevelWinDialog", "WinPopup" }, { "LevelLoseDialog", "LosePopup" }, { "LevelPauseDialog", "PausePopup" },
+            { "LevelTutorialView", "GuidePanel" }, { "LevelWinTitle", "WinTitle" }, { "LevelWinLogo", "WinLogo" },
+            { "Logo", "Emblem" }, { "Logo-T", "EmblemLetterA" }, { "Logo-I", "EmblemLetterB" }, { "Logo-D", "EmblemLetterC" },
+            { "Logo-Y", "EmblemLetterD" }, { "Logo-Basket", "EmblemBox" }, { "Logo-BasketDropShadow", "EmblemBoxShadow" },
+            { "Logo-WordBG", "EmblemWordBack" },
+            { "LateRewardSpinner", "RewardSpinner" }, { "AdIcon", "VideoIcon" }, { "AdRoot", "VideoRoot" },
+            { "CoinRoot", "CurrencyRoot" }, { "CoinIcon", "CurrencyIcon" }, { "Coin", "Currency" }, { "Price", "Cost" },
+            { "FreeBadge", "FreeTag" }, { "DoubleRewardButton", "BonusButton" }, { "DoubleReward", "Bonus" },
+            { "ContinueButton", "NextButton" }, { "TryAgainButton", "RetryButton" }, { "QuitButton", "ExitButton" },
+            { "PopUpButtonBig", "PopupButtonLarge" }, { "PressDownTransform", "PressPivot" }, { "PointTarget", "PointAnchor" },
+            { "Mouth", "Opening" }, { "MouthMask", "OpeningMask" }, { "LidHolder", "CoverHolder" }, { "Lid", "Cover" },
+            { "ItemTarget", "DropPoint" }, { "CountBadge", "AmountBadge" }, { "AddBadge", "PlusBadge" }, { "ArmedDisc", "ActiveDisc" },
+            { "InputBlocker", "TouchBlocker" }, { "TapHand", "TapPointer" }, { "PinchHandA", "PinchPointerA" },
+            { "PinchHandB", "PinchPointerB" }, { "HintHand", "HintPointer" }, { "Blackout", "Dimmer" },
+            { "HeaderYellow", "HeaderGold" }, { "GoldenRibbon", "GoldBanner" }, { "Ribbon", "Banner" }, { "GoldTrail", "GoldStreak" },
+            { "HitBurst", "ImpactBurst" }, { "BigGlints", "LargeSparkles" }, { "Small Stars", "SmallSparkles" },
+            { "StarGlow", "SparkleGlow" }, { "StarGlowThin", "SparkleGlowThin" }, { "Twinkles", "Sparkles" }, { "Spikes", "Rays" },
+            { "Explosion", "Burst" }, { "LoseText", "LoseLabel" }, { "LoseImage", "LoseArt" }, { "InfoText", "InfoLabel" },
+            { "BaseText", "LabelBase" }, { "BaseText (1)", "LabelBase (1)" }, { "BaseTopLeft", "CapLeft" }, { "BaseTopRight", "CapRight" },
+            { "ScreenFit", "ScreenFitter" }
+        };
+
+        private static void RenameSceneObjects(Scene scene)
+        {
+            int renamed = 0;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (SceneObjectNames.TryGetValue(t.name, out string newName))
+                    {
+                        t.name = newName;
+                        renamed++;
+                    }
+                }
+            }
+            Debug.Log("[GameplaySceneBuilder] Renamed " + renamed + " scene objects");
+        }
+
+        private static TrayTooltipView SetupTrayTooltip(Transform ui, Camera camera)
+        {
+            GameObject go = InstantiateUnpacked(RipRoot + "GameObject/TooltipView.prefab", ui);
+            go.name = "TrayTooltip";
+            DestroyChildren(go.transform, "Root/SideArrow", "Root/BottomArrow", "Root/RewardContent");
+            Transform body = go.transform.Find("Root");
+            Transform arrow = body.Find("TopArrow");
+            arrow.gameObject.SetActive(true);
+            SpriteRenderer baseLeft = body.Find("BaseLeft").GetComponent<SpriteRenderer>();
+            const float frameScale = 0.45f;
+            const float frameHeight = 0.7f;
+            const float arrowOverlap = 89f / 278f * frameScale;
+            foreach (string half in new[] { "BaseLeft", "BaseRight" })
+            {
+                SpriteRenderer sr = body.Find(half).GetComponent<SpriteRenderer>();
+                sr.transform.localScale = new Vector3(frameScale, frameScale, 1f);
+                sr.size = new Vector2(sr.size.x, frameHeight / frameScale);
+            }
+            arrow.localScale = new Vector3(frameScale, frameScale, 1f);
+            arrow.localPosition = new Vector3(0f, frameHeight * 0.5f - arrowOverlap, 0f);
+            TextMeshPro label = body.Find("Text").GetComponent<TextMeshPro>();
+            label.enableAutoSizing = false;
+            label.fontSize = 2.2f;
+            label.rectTransform.anchoredPosition = new Vector2(0f, 0.01f);
+            if (!go.TryGetComponent(out SortingGroup group))
+            {
+                group = go.AddComponent<SortingGroup>();
+                group.sortingLayerID = baseLeft.sortingLayerID;
+            }
+            group.sortingOrder = 540;
+            go.transform.localScale = Vector3.one * 0.6f;
+            var view = go.AddComponent<TrayTooltipView>();
+            Set(view, "_camera", camera);
+            Set(view, "_body", body);
+            Set(view, "_baseLeft", baseLeft);
+            Set(view, "_baseRight", body.Find("BaseRight").GetComponent<SpriteRenderer>());
+            Set(view, "_arrow", arrow.GetComponent<SpriteRenderer>());
+            Set(view, "_text", body.Find("Text").GetComponent<TextMeshPro>());
             go.SetActive(false);
             return view;
         }
@@ -363,7 +469,7 @@ namespace TinyRoom.Editor
 
         private static void ReimportRefSprites()
         {
-            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Root + "Art/Ref" }))
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { RefGameRoot + "Ref" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
@@ -447,15 +553,34 @@ namespace TinyRoom.Editor
             return levels.OrderBy(l => l.number).Select(l => (Object)l.asset).ToArray();
         }
 
-        private static RoomItemView EnsureItemPrefab()
+        private static ClutterItemView EnsureItemPrefab()
         {
             var go = new GameObject("RoomItem");
             var sr = go.AddComponent<SpriteRenderer>();
-            var view = go.AddComponent<RoomItemView>();
+            var view = go.AddComponent<ClutterItemView>();
             Set(view, "_renderer", sr);
+            Set(view, "_outlineMaterial", EnsureOutlineMaterial());
             PrefabUtility.SaveAsPrefabAsset(go, ItemPrefabPath);
             Object.DestroyImmediate(go);
-            return AssetDatabase.LoadAssetAtPath<GameObject>(ItemPrefabPath).GetComponent<RoomItemView>();
+            return AssetDatabase.LoadAssetAtPath<GameObject>(ItemPrefabPath).GetComponent<ClutterItemView>();
+        }
+
+        private static Material EnsureOutlineMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(OutlineMaterialPath);
+            if (material != null)
+            {
+                return material;
+            }
+            Shader shader = Shader.Find("TinyRoom/ItemOutline");
+            if (shader == null)
+            {
+                Debug.LogError("[GameplaySceneBuilder] Missing shader TinyRoom/ItemOutline");
+                return null;
+            }
+            material = new Material(shader);
+            AssetDatabase.CreateAsset(material, OutlineMaterialPath);
+            return material;
         }
 
         private static SpriteRenderer EnsureFlightPrefab()
@@ -482,7 +607,7 @@ namespace TinyRoom.Editor
             return camera;
         }
 
-        private static RoomView CreateRoom(Camera camera, RoomItemView itemPrefab)
+        private static SceneBoard CreateRoom(Camera camera, ClutterItemView itemPrefab)
         {
             var roomGo = new GameObject("Room");
             var content = new GameObject("Content").transform;
@@ -498,7 +623,7 @@ namespace TinyRoom.Editor
             var items = new GameObject("Items").transform;
             items.SetParent(content, false);
 
-            var room = roomGo.AddComponent<RoomView>();
+            var room = roomGo.AddComponent<SceneBoard>();
             Set(room, "_camera", camera);
             Set(room, "_content", content);
             Set(room, "_background", bg);
@@ -522,12 +647,12 @@ namespace TinyRoom.Editor
             SpriteRenderer toastBg = toast.transform.Find("Background").GetComponent<SpriteRenderer>();
             TextMeshPro toastText = toast.transform.Find("Text").GetComponent<TextMeshPro>();
 
-            var baskets = new BasketView[3];
+            var baskets = new OrderBoxView[3];
             for (int i = 0; i < baskets.Length; i++)
             {
                 baskets[i] = SetupBasket(roomHud.Find("Baskets/Basket" + i));
             }
-            var slots = new TraySlotView[7];
+            var slots = new HoldSlotView[7];
             for (int i = 0; i < slots.Length; i++)
             {
                 slots[i] = SetupSlot(roomHud.Find("Tray/Slot" + i));
@@ -546,7 +671,7 @@ namespace TinyRoom.Editor
             return hud;
         }
 
-        private static BasketView SetupBasket(Transform basket)
+        private static OrderBoxView SetupBasket(Transform basket)
         {
             Transform root = basket.Find("Root");
             root.gameObject.SetActive(true);
@@ -558,7 +683,7 @@ namespace TinyRoom.Editor
             unlockText.rectTransform.anchoredPosition = new Vector2(0f, unlockText.rectTransform.anchoredPosition.y);
             SpriteButton unlock = AddButton(locked.gameObject, locked.Find("Button"));
 
-            var view = basket.gameObject.AddComponent<BasketView>();
+            var view = basket.gameObject.AddComponent<OrderBoxView>();
             Set(view, "_root", root.gameObject);
             Set(view, "_itemTarget", root.Find("ItemTarget"));
             Set(view, "_nameText", root.Find("Info/Name").GetComponent<TextMeshPro>());
@@ -577,7 +702,7 @@ namespace TinyRoom.Editor
             return view;
         }
 
-        private static TraySlotView SetupSlot(Transform slot)
+        private static HoldSlotView SetupSlot(Transform slot)
         {
             Transform root = slot.Find("Root");
             Transform locked = slot.Find("Locked");
@@ -599,7 +724,7 @@ namespace TinyRoom.Editor
             }
             SpriteButton unlock = AddButton(locked.gameObject, locked);
 
-            var view = slot.gameObject.AddComponent<TraySlotView>();
+            var view = slot.gameObject.AddComponent<HoldSlotView>();
             Set(view, "_root", root.gameObject);
             Set(view, "_icon", root.Find("Icon").GetComponent<SpriteRenderer>());
             SetArray(view, "_backgrounds", root.Find("Background").GetComponentsInChildren<SpriteRenderer>(true));
@@ -609,11 +734,11 @@ namespace TinyRoom.Editor
             return view;
         }
 
-        private static BoosterButtonView SetupBooster(Transform button)
+        private static PowerUpButtonView SetupBooster(Transform button)
         {
             Transform slide = button.Find("Slide");
             SpriteButton spriteButton = AddButton(button.gameObject, slide);
-            var view = button.gameObject.AddComponent<BoosterButtonView>();
+            var view = button.gameObject.AddComponent<PowerUpButtonView>();
             Set(view, "_button", spriteButton);
             Set(view, "_countBadge", slide.Find("Badge/CountBadge").gameObject);
             Set(view, "_countText", slide.Find("Badge/CountBadge/Text").GetComponent<TextMeshPro>());

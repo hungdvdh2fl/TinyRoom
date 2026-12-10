@@ -7,21 +7,21 @@ using UnityEngine;
 
 namespace TinyRoom.Gameplay
 {
-    public enum BoosterType
+    public enum PowerUpKind
     {
-        Magnifier = 0,
-        MagicHand = 1,
-        MagicWand = 2
+        Lens = 0,
+        Grab = 1,
+        Wand = 2
     }
 
     public class BoosterController : MonoBehaviour
     {
-        [SerializeField] private RoomView _room;
+        [SerializeField] private SceneBoard _room;
         [SerializeField] private CollectController _collect;
         [SerializeField] private HudView _hud;
-        [SerializeField] private BoosterButtonView _magnifierButton;
-        [SerializeField] private BoosterButtonView _magicHandButton;
-        [SerializeField] private BoosterButtonView _magicWandButton;
+        [SerializeField] private PowerUpButtonView _magnifierButton;
+        [SerializeField] private PowerUpButtonView _magicHandButton;
+        [SerializeField] private PowerUpButtonView _magicWandButton;
         [SerializeField] private Transform _wandStar;
         [SerializeField] private int _startCount = 3;
         [SerializeField] private float _handTouchRadius = 40f;
@@ -30,9 +30,9 @@ namespace TinyRoom.Gameplay
         [SerializeField] private string _noTargetToast = "Nothing to find right now";
 
         private readonly int[] _counts = new int[3];
-        private readonly List<RoomItemModel> _marked = new List<RoomItemModel>();
+        private readonly List<ClutterItem> _marked = new List<ClutterItem>();
         private readonly List<int> _wanted = new List<int>();
-        private readonly List<RoomItemModel> _wandTargets = new List<RoomItemModel>();
+        private readonly List<ClutterItem> _wandTargets = new List<ClutterItem>();
         private bool _isHandArmed;
         private Sequence _wandSequence;
 
@@ -73,9 +73,9 @@ namespace TinyRoom.Gameplay
             {
                 _wandStar.gameObject.SetActive(false);
             }
-            foreach (RoomItemModel item in _marked)
+            foreach (ClutterItem item in _marked)
             {
-                if (item.View != null) item.View.SetHighlighted(false);
+                if (item.Visual != null) item.Visual.SetHighlighted(false);
             }
             _marked.Clear();
             for (int i = 0; i < _counts.Length; i++)
@@ -92,7 +92,7 @@ namespace TinyRoom.Gameplay
             {
                 return false;
             }
-            RoomItemModel target = FindHandItem(roomPoint);
+            ClutterItem target = FindHandItem(roomPoint);
             if (target == null)
             {
                 _magicHandButton.PlayDeny();
@@ -100,7 +100,7 @@ namespace TinyRoom.Gameplay
             }
             if (_collect.CollectByBooster(target))
             {
-                Consume(BoosterType.MagicHand);
+                Consume(PowerUpKind.Grab);
                 SetHandArmed(false);
             }
             return true;
@@ -111,13 +111,18 @@ namespace TinyRoom.Gameplay
             SetHandArmed(false);
         }
 
+        public bool IsMarked(ClutterItem item)
+        {
+            return _marked.Contains(item);
+        }
+
         private void OnMagnifierClicked()
         {
-            if (!CanUse(BoosterType.Magnifier, _magnifierButton))
+            if (!CanUse(PowerUpKind.Lens, _magnifierButton))
             {
                 return;
             }
-            RoomItemModel target = FindMagnifierTarget();
+            ClutterItem target = FindMagnifierTarget();
             if (target == null)
             {
                 _magnifierButton.PlayDeny();
@@ -125,11 +130,11 @@ namespace TinyRoom.Gameplay
                 return;
             }
             _marked.Add(target);
-            target.View.SetHighlighted(true);
-            target.View.PlayPunch(0.2f, 0.4f);
-            _room.PanIntoView(target.Position, _panDuration);
+            target.Visual.SetHighlighted(true);
+            target.Visual.PlayBounce(0.2f, 0.4f);
+            _room.PanIntoView(target.Pos, _panDuration);
             _magnifierButton.PlayUse();
-            Consume(BoosterType.Magnifier);
+            Consume(PowerUpKind.Lens);
         }
 
         private void OnMagicHandClicked()
@@ -139,7 +144,7 @@ namespace TinyRoom.Gameplay
                 SetHandArmed(false);
                 return;
             }
-            if (!CanUse(BoosterType.MagicHand, _magicHandButton))
+            if (!CanUse(PowerUpKind.Grab, _magicHandButton))
             {
                 return;
             }
@@ -149,11 +154,11 @@ namespace TinyRoom.Gameplay
 
         private void OnMagicWandClicked()
         {
-            if (!CanUse(BoosterType.MagicWand, _magicWandButton))
+            if (!CanUse(PowerUpKind.Wand, _magicWandButton))
             {
                 return;
             }
-            RoomItemModel target = FindWandTarget();
+            ClutterItem target = FindWandTarget();
             if (target == null)
             {
                 _magicWandButton.PlayDeny();
@@ -162,7 +167,7 @@ namespace TinyRoom.Gameplay
             }
             _wandTargets.Add(target);
             _magicWandButton.PlayUse();
-            Consume(BoosterType.MagicWand);
+            Consume(PowerUpKind.Wand);
             if (_wandStar == null)
             {
                 FinishWand(target);
@@ -170,7 +175,7 @@ namespace TinyRoom.Gameplay
             }
             Transform star = _wandStar.transform;
             Vector3 from = _magicWandButton.IconPosition;
-            Vector3 to = _room.RoomToWorld(target.Position);
+            Vector3 to = _room.RoomToWorld(target.Pos);
             _wandStar.gameObject.SetActive(true);
             star.position = new Vector3(from.x, from.y, 0f);
             _wandSequence?.Kill(true);
@@ -187,16 +192,16 @@ namespace TinyRoom.Gameplay
             });
         }
 
-        private void FinishWand(RoomItemModel target)
+        private void FinishWand(ClutterItem target)
         {
             _wandTargets.Remove(target);
-            if (target.Alive)
+            if (target.IsActive)
             {
                 _collect.CollectByBooster(target);
             }
         }
 
-        private bool CanUse(BoosterType type, BoosterButtonView button)
+        private bool CanUse(PowerUpKind type, PowerUpButtonView button)
         {
             if (!_collect.CanAct() || _counts[(int)type] <= 0)
             {
@@ -209,14 +214,14 @@ namespace TinyRoom.Gameplay
                 button.PlayDeny();
                 return false;
             }
-            if (type != BoosterType.MagicHand)
+            if (type != PowerUpKind.Grab)
             {
                 SetHandArmed(false);
             }
             return true;
         }
 
-        private void Consume(BoosterType type)
+        private void Consume(PowerUpKind type)
         {
             _counts[(int)type] = Mathf.Max(0, _counts[(int)type] - 1);
             RefreshButtons();
@@ -224,9 +229,9 @@ namespace TinyRoom.Gameplay
 
         private void RefreshButtons()
         {
-            _magnifierButton.SetCount(_counts[(int)BoosterType.Magnifier]);
-            _magicHandButton.SetCount(_counts[(int)BoosterType.MagicHand]);
-            _magicWandButton.SetCount(_counts[(int)BoosterType.MagicWand]);
+            _magnifierButton.SetCount(_counts[(int)PowerUpKind.Lens]);
+            _magicHandButton.SetCount(_counts[(int)PowerUpKind.Grab]);
+            _magicWandButton.SetCount(_counts[(int)PowerUpKind.Wand]);
         }
 
         private void SetHandArmed(bool armed)
@@ -238,17 +243,17 @@ namespace TinyRoom.Gameplay
             }
         }
 
-        private RoomItemModel FindMagnifierTarget()
+        private ClutterItem FindMagnifierTarget()
         {
             _collect.FillWantedTypes(_wanted);
-            RoomItemModel coveredFallback = null;
-            IReadOnlyList<RoomItemModel> items = _room.Items;
+            ClutterItem coveredFallback = null;
+            IReadOnlyList<ClutterItem> items = _room.Items;
             foreach (int type in _wanted)
             {
                 for (int i = items.Count - 1; i >= 0; i--)
                 {
-                    RoomItemModel item = items[i];
-                    if (!item.Alive || item.Type != type || _marked.Contains(item) || _wandTargets.Contains(item))
+                    ClutterItem item = items[i];
+                    if (!item.IsActive || item.Category != type || _marked.Contains(item) || _wandTargets.Contains(item))
                     {
                         continue;
                     }
@@ -265,22 +270,22 @@ namespace TinyRoom.Gameplay
             return coveredFallback;
         }
 
-        private RoomItemModel FindWandTarget()
+        private ClutterItem FindWandTarget()
         {
             _collect.FillWantedTypes(_wanted);
-            foreach (RoomItemModel item in _marked)
+            foreach (ClutterItem item in _marked)
             {
-                if (item.Alive && _wanted.Contains(item.Type) && !_wandTargets.Contains(item))
+                if (item.IsActive && _wanted.Contains(item.Category) && !_wandTargets.Contains(item))
                 {
                     return item;
                 }
             }
-            RoomItemModel fallback = null;
-            IReadOnlyList<RoomItemModel> items = _room.Items;
+            ClutterItem fallback = null;
+            IReadOnlyList<ClutterItem> items = _room.Items;
             for (int i = items.Count - 1; i >= 0; i--)
             {
-                RoomItemModel item = items[i];
-                if (!item.Alive || !_wanted.Contains(item.Type) || _wandTargets.Contains(item))
+                ClutterItem item = items[i];
+                if (!item.IsActive || !_wanted.Contains(item.Category) || _wandTargets.Contains(item))
                 {
                     continue;
                 }
@@ -294,24 +299,24 @@ namespace TinyRoom.Gameplay
             return fallback;
         }
 
-        private RoomItemModel FindHandItem(Vector2 roomPoint)
+        private ClutterItem FindHandItem(Vector2 roomPoint)
         {
             _collect.FillWantedTypes(_wanted);
-            IReadOnlyList<RoomItemModel> items = _room.Items;
-            RoomItemModel best = null;
+            IReadOnlyList<ClutterItem> items = _room.Items;
+            ClutterItem best = null;
             float bestDistance = _handTouchRadius;
             for (int i = items.Count - 1; i >= 0; i--)
             {
-                RoomItemModel item = items[i];
-                if (!item.Alive || !_wanted.Contains(item.Type) || _wandTargets.Contains(item))
+                ClutterItem item = items[i];
+                if (!item.IsActive || !_wanted.Contains(item.Category) || _wandTargets.Contains(item))
                 {
                     continue;
                 }
-                if (item.Contains(roomPoint))
+                if (item.HitTest(roomPoint))
                 {
                     return item;
                 }
-                float distance = RoomGeometry.DistanceTo(roomPoint, item.Poly);
+                float distance = ShapeMath.DistanceToShape(roomPoint, item.Poly);
                 if (distance < bestDistance)
                 {
                     best = item;
@@ -321,11 +326,11 @@ namespace TinyRoom.Gameplay
             return best;
         }
 
-        private void OnItemCollected(RoomItemModel item)
+        private void OnItemCollected(ClutterItem item)
         {
-            if (_marked.Remove(item) && item.View != null)
+            if (_marked.Remove(item) && item.Visual != null)
             {
-                item.View.SetHighlighted(false);
+                item.Visual.SetHighlighted(false);
             }
         }
     }

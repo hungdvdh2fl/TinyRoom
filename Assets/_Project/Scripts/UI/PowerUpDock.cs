@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace TinyRoom.UI
 {
-    public class BoosterBarView : MonoBehaviour
+    public class PowerUpDock : MonoBehaviour
     {
         [SerializeField] private Camera _camera;
         [SerializeField] private Transform[] _buttons;
@@ -19,19 +19,19 @@ namespace TinyRoom.UI
         [SerializeField] private float _entranceOvershoot = 1.70158f;
 
         private Vector3[] _docked;
-        private Sequence _entrance;
+        private Sequence _intro;
 
         private void Awake()
         {
             if (_camera == null || _buttons == null || _buttons.Length == 0)
             {
-                Debug.LogError("[BoosterBarView] Missing references.", this);
+                Debug.LogError("[PowerUpDock] Missing references.", this);
                 return;
             }
-            Dock();
+            Layout();
         }
 
-        public void Dock()
+        public void Layout()
         {
             float height = _camera.orthographicSize * 2f;
             float width = height * _camera.aspect;
@@ -65,27 +65,27 @@ namespace TinyRoom.UI
             }
         }
 
-        public void PlayEntrance()
+        public void PlayIntro()
         {
             if (_docked == null)
             {
                 return;
             }
-            _entrance?.Kill();
-            _entrance = DOTween.Sequence().SetLink(gameObject);
+            _intro?.Kill();
+            _intro = DOTween.Sequence().SetLink(gameObject);
             for (int i = 0; i < _buttons.Length; i++)
             {
                 Transform button = _buttons[i];
                 button.localPosition = _docked[i] + Vector3.down * _entranceDistance;
-                _entrance.Insert(_entranceDelay + _entranceStagger * i,
+                _intro.Insert(_entranceDelay + _entranceStagger * i,
                     button.DOLocalMove(_docked[i], _entranceDuration).SetEase(Ease.OutBack, _entranceOvershoot));
             }
         }
 
         private void OnDisable()
         {
-            _entrance?.Kill();
-            _entrance = null;
+            _intro?.Kill();
+            _intro = null;
         }
     }
 }

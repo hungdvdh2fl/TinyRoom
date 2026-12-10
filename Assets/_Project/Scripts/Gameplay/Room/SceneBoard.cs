@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace TinyRoom.Gameplay.Room
 {
-    public class RoomView : MonoBehaviour
+    public class SceneBoard : MonoBehaviour
     {
         public const float PixelsPerUnit = 156f;
         public const int ItemSortingStep = 2;
@@ -22,18 +22,18 @@ namespace TinyRoom.Gameplay.Room
         [SerializeField] private Transform _content;
         [SerializeField] private SpriteRenderer _background;
         [SerializeField] private Transform _itemParent;
-        [SerializeField] private RoomItemView _itemPrefab;
+        [SerializeField] private ClutterItemView _itemPrefab;
 
-        private readonly List<RoomItemModel> _items = new List<RoomItemModel>();
-        private readonly Stack<RoomItemView> _pool = new Stack<RoomItemView>();
-        private readonly List<RoomItemView> _active = new List<RoomItemView>();
+        private readonly List<ClutterItem> _items = new List<ClutterItem>();
+        private readonly Stack<ClutterItemView> _pool = new Stack<ClutterItemView>();
+        private readonly List<ClutterItemView> _active = new List<ClutterItemView>();
         private float _roomWidth;
         private float _baseScale = 1f;
         private float _zoom = 1f;
         private Tween _panTween;
         private Sequence _tour;
 
-        public IReadOnlyList<RoomItemModel> Items => _items;
+        public IReadOnlyList<ClutterItem> Items => _items;
         public bool IsTouring => _tour != null && _tour.IsActive() && _tour.IsPlaying();
         public float Zoom => _zoom;
         public Camera Camera => _camera;
@@ -42,41 +42,41 @@ namespace TinyRoom.Gameplay.Room
         {
             if (_camera == null || _content == null || _background == null || _itemParent == null || _itemPrefab == null)
             {
-                Debug.LogError("[RoomView] Missing references.", this);
+                Debug.LogError("[SceneBoard] Missing references.", this);
             }
         }
 
-        public void Build(LevelData level, RoomArtLibrary library)
+        public void Build(StageData level, RoomArtLibrary library)
         {
             Clear();
 
-            Sprite background = library.GetBackground(level.Background);
+            Sprite background = library.GetBackground(level.Backdrop);
             if (background == null)
             {
-                Debug.LogError($"[RoomView] Background '{level.Background}' not found.");
+                Debug.LogError($"[SceneBoard] Background '{level.Backdrop}' not found.");
             }
             _background.sprite = background;
 
-            for (int i = 0; i < level.Items.Count; i++)
+            for (int i = 0; i < level.Pieces.Count; i++)
             {
-                RoomItemData data = level.Items[i];
-                Sprite sprite = library.GetItemSprite(data.Id);
+                ClutterItemData data = level.Pieces[i];
+                Sprite sprite = library.GetItemSprite(data.Key);
                 if (sprite == null)
                 {
-                    Debug.LogError($"[RoomView] Item sprite '{data.Id}' not found.");
+                    Debug.LogError($"[SceneBoard] Item sprite '{data.Key}' not found.");
                 }
-                var model = new RoomItemModel(i, data, sprite, library.GetShape(data.Id));
-                RoomItemView view = _pool.Count > 0 ? _pool.Pop() : Instantiate(_itemPrefab, _itemParent);
-                view.Init(model, i * ItemSortingStep);
-                model.View = view;
+                var model = new ClutterItem(i, data, sprite, library.GetShape(data.Key));
+                ClutterItemView view = _pool.Count > 0 ? _pool.Pop() : Instantiate(_itemPrefab, _itemParent);
+                view.Setup(model, i * ItemSortingStep);
+                model.Visual = view;
                 _active.Add(view);
                 _items.Add(model);
             }
 
             float width = background != null ? background.rect.width : MinRoomWidth;
-            if (level.PlayAreaWidth > 0f && level.PlayAreaWidth < width)
+            if (level.BoardWidth > 0f && level.BoardWidth < width)
             {
-                width = level.PlayAreaWidth;
+                width = level.BoardWidth;
             }
             if (width < MinRoomWidth)
             {
@@ -96,7 +96,7 @@ namespace TinyRoom.Gameplay.Room
             StopTour();
             _panTween?.Kill();
             _panTween = null;
-            foreach (RoomItemView view in _active)
+            foreach (ClutterItemView view in _active)
             {
                 if (view != null)
                 {
@@ -108,12 +108,12 @@ namespace TinyRoom.Gameplay.Room
             _items.Clear();
         }
 
-        public RoomItemModel ItemAt(Vector2 roomPoint)
+        public ClutterItem ItemAt(Vector2 roomPoint)
         {
             for (int i = _items.Count - 1; i >= 0; i--)
             {
-                RoomItemModel item = _items[i];
-                if (item.Alive && item.Contains(roomPoint))
+                ClutterItem item = _items[i];
+                if (item.IsActive && item.HitTest(roomPoint))
                 {
                     return item;
                 }
@@ -121,26 +121,26 @@ namespace TinyRoom.Gameplay.Room
             return null;
         }
 
-        public bool IsCovered(RoomItemModel item)
+        public bool IsCovered(ClutterItem item)
         {
-            return RoomGeometry.IsCovered(item, _items);
+            return ShapeMath.IsHidden(item, _items);
         }
 
-        public void Remove(RoomItemModel item)
+        public void Remove(ClutterItem item)
         {
-            item.Alive = false;
-            if (item.View != null)
+            item.IsActive = false;
+            if (item.Visual != null)
             {
-                item.View.Hide();
+                item.Visual.Hide();
             }
         }
 
         public int CountAlive(int type)
         {
             int count = 0;
-            foreach (RoomItemModel item in _items)
+            foreach (ClutterItem item in _items)
             {
-                if (item.Alive && item.Type == type)
+                if (item.IsActive && item.Category == type)
                 {
                     count++;
                 }

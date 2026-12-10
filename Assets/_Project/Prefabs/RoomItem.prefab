@@ -103,7 +103,10 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 20c34ae17228dd645b07b35b2eba210e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TinyRoom.Gameplay.Room.RoomItemView
+  m_EditorClassIdentifier: Assembly-CSharp::TinyRoom.Gameplay.Room.ClutterItemView
   _renderer: {fileID: 6296281401213972460}
-  _highlightColor: {r: 1, g: 0.93, b: 0.55, a: 1}
+  _outlineMaterial: {fileID: 2100000, guid: 549640c297e83244e93335bf5a9b88ac, type: 2}
+  _pulseScale: 1.06
+  _pulseDuration: 0.6
+  _outlineAlphaMin: 0.5
   _cannotTint: {r: 1, g: 0.55, b: 0.55, a: 1}

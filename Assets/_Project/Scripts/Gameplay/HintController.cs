@@ -11,7 +11,7 @@ namespace TinyRoom.Gameplay
         private const float ScreenMargin = 0.2f;
         private static readonly int[] Delays = { 10, 15, 20 };
 
-        [SerializeField] private RoomView _room;
+        [SerializeField] private SceneBoard _room;
         [SerializeField] private CollectController _collect;
         [SerializeField] private BoosterController _boosters;
         [SerializeField] private TutorialController _tutorial;
@@ -22,7 +22,7 @@ namespace TinyRoom.Gameplay
         private float _idleTime;
         private int _useCount;
         private bool _isActive;
-        private RoomItemModel _target;
+        private ClutterItem _target;
 
         public bool IsShowing => _target != null;
 
@@ -86,7 +86,7 @@ namespace TinyRoom.Gameplay
 
         private void ShowHint()
         {
-            RoomItemModel target = FindTarget();
+            ClutterItem target = FindTarget();
             if (target == null)
             {
                 _idleTime = Delays[Mathf.Min(_useCount, Delays.Length - 1)] - 1f;
@@ -98,26 +98,41 @@ namespace TinyRoom.Gameplay
             {
                 _room.PanIntoView(target.Bounds.center, PanDuration);
             }
-            if (target.View != null)
+            if (target.Visual != null)
             {
-                target.View.SetHighlighted(true);
+                target.Visual.SetHighlighted(true);
             }
             _hand.PlayTouch(_room.RoomToWorld(target.Bounds.center));
         }
 
-        private RoomItemModel FindTarget()
+        private ClutterItem FindTarget()
         {
             _collect.FillWantedTypes(_wanted);
-            RoomItemModel fallback = null;
-            IReadOnlyList<RoomItemModel> items = _room.Items;
+            ClutterItem fallback = null;
+            ClutterItem coveredOnScreen = null;
+            ClutterItem coveredFallback = null;
+            IReadOnlyList<ClutterItem> items = _room.Items;
             for (int i = items.Count - 1; i >= 0; i--)
             {
-                RoomItemModel item = items[i];
-                if (!item.Alive || !_wanted.Contains(item.Type) || _room.IsCovered(item))
+                ClutterItem item = items[i];
+                if (!item.IsActive || !_wanted.Contains(item.Category))
                 {
                     continue;
                 }
-                if (IsOnScreen(item))
+                bool onScreen = IsOnScreen(item);
+                if (_room.IsCovered(item))
+                {
+                    if (onScreen && coveredOnScreen == null)
+                    {
+                        coveredOnScreen = item;
+                    }
+                    else if (coveredFallback == null)
+                    {
+                        coveredFallback = item;
+                    }
+                    continue;
+                }
+                if (onScreen)
                 {
                     return item;
                 }
@@ -126,10 +141,14 @@ namespace TinyRoom.Gameplay
                     fallback = item;
                 }
             }
-            return fallback;
+            if (fallback != null)
+            {
+                return fallback;
+            }
+            return coveredOnScreen != null ? coveredOnScreen : coveredFallback;
         }
 
-        private bool IsOnScreen(RoomItemModel item)
+        private bool IsOnScreen(ClutterItem item)
         {
             Camera cam = _room.Camera;
             Vector3 world = _room.RoomToWorld(item.Bounds.center);
@@ -145,7 +164,7 @@ namespace TinyRoom.Gameplay
             Hide();
         }
 
-        private void OnItemCollected(RoomItemModel item)
+        private void OnItemCollected(ClutterItem item)
         {
             _idleTime = 0f;
             if (item == _target)
@@ -156,9 +175,9 @@ namespace TinyRoom.Gameplay
 
         private void Hide()
         {
-            if (_target != null && _target.View != null && _target.Alive)
+            if (_target != null && _target.Visual != null && _target.IsActive && (_boosters == null || !_boosters.IsMarked(_target)))
             {
-                _target.View.SetHighlighted(false);
+                _target.Visual.SetHighlighted(false);
             }
             _target = null;
             if (_hand != null)

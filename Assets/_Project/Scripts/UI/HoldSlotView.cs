@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace TinyRoom.UI
 {
-    public class TraySlotView : MonoBehaviour
+    public class HoldSlotView : MonoBehaviour
     {
         [SerializeField] private GameObject _root;
         [SerializeField] private SpriteRenderer _icon;
@@ -14,11 +14,11 @@ namespace TinyRoom.UI
         [SerializeField] private Color _warnColor = new Color(1f, 0.55f, 0.45f, 1f);
 
         private Color[] _backgroundColors;
-        private Tween _warnTween;
-        private Tween _landPunch;
+        private Tween _alertTween;
+        private Tween _receiveTween;
         private Vector3 _rootScale;
 
-        public SpriteButton UnlockButton => _unlockButton;
+        public SpriteButton OpenButton => _unlockButton;
         public Vector3 ItemTarget => _icon.transform.position;
         public float IconWorldSize => _iconMaxSize * transform.lossyScale.x;
 
@@ -26,7 +26,7 @@ namespace TinyRoom.UI
         {
             if (_root == null || _icon == null || _lockedRoot == null || _unlockButton == null)
             {
-                Debug.LogError("[TraySlotView] Missing references.", this);
+                Debug.LogError("[HoldSlotView] Missing references.", this);
             }
             _rootScale = _root.transform.localScale;
             _backgroundColors = new Color[_backgrounds == null ? 0 : _backgrounds.Length];
@@ -36,17 +36,17 @@ namespace TinyRoom.UI
             }
         }
 
-        public void SetLocked(bool locked)
+        public void SetSealed(bool locked)
         {
             _root.SetActive(!locked);
             _lockedRoot.SetActive(locked);
             if (locked)
             {
-                SetItem(null, false, false);
+                SetIcon(null, false, false);
             }
         }
 
-        public void SetItem(Sprite sprite, bool mirrorX, bool mirrorY)
+        public void SetIcon(Sprite sprite, bool mirrorX, bool mirrorY)
         {
             _icon.sprite = sprite;
             _icon.enabled = sprite != null;
@@ -59,14 +59,14 @@ namespace TinyRoom.UI
             _icon.transform.localScale = new Vector3(mirrorX ? -scale : scale, mirrorY ? -scale : scale, 1f);
         }
 
-        public void PlayLand()
+        public void PlayReceive()
         {
-            _landPunch?.Kill(true);
+            _receiveTween?.Kill(true);
             _root.transform.localScale = _rootScale;
-            _landPunch = _root.transform.DOPunchScale(_rootScale * 0.15f, 0.22f, 1, 0f).SetLink(gameObject, LinkBehaviour.KillOnDisable);
+            _receiveTween = _root.transform.DOPunchScale(_rootScale * 0.15f, 0.22f, 1, 0f).SetLink(gameObject, LinkBehaviour.KillOnDisable);
         }
 
-        public void PlayShiftFrom(Vector3 fromIconPosition)
+        public void PlaySlideFrom(Vector3 fromIconPosition)
         {
             Transform icon = _icon.transform;
             icon.DOKill(true);
@@ -75,17 +75,17 @@ namespace TinyRoom.UI
             icon.DOLocalMove(rest, 0.2f).SetEase(Ease.OutQuad).SetLink(gameObject, LinkBehaviour.KillOnDisable);
         }
 
-        public void PlayUnlock()
+        public void PlayOpen()
         {
             _root.transform.DOKill(true);
             _root.transform.localScale = _rootScale * 0.5f;
             _root.transform.DOScale(_rootScale, 0.26f).SetEase(Ease.OutBack).SetLink(gameObject, LinkBehaviour.KillOnDisable);
         }
 
-        public void SetWarn(bool warn)
+        public void SetAlert(bool warn)
         {
-            _warnTween?.Kill();
-            _warnTween = null;
+            _alertTween?.Kill();
+            _alertTween = null;
             for (int i = 0; i < _backgroundColors.Length; i++)
             {
                 _backgrounds[i].color = _backgroundColors[i];
@@ -99,13 +99,13 @@ namespace TinyRoom.UI
             {
                 seq.Join(_backgrounds[i].DOColor(_warnColor, 0.7f));
             }
-            _warnTween = seq;
+            _alertTween = seq;
         }
 
         private void OnDisable()
         {
-            _warnTween = null;
-            _landPunch = null;
+            _alertTween = null;
+            _receiveTween = null;
         }
     }
 }

@@ -30,13 +30,19 @@ namespace TinyRoom.Gameplay
         [SerializeField] private int _flyOrder = 200;
         [SerializeField] private int _raisedOrder = 228;
         [SerializeField] private int _mouthOrder = 200;
+        [SerializeField] private float _basketSpinMin = 50f;
+        [SerializeField] private float _basketSpinMax = 170f;
+        [SerializeField] private float _basketSpinMaxSpeed = 380f;
+        [SerializeField] private float _trailFadeOnEnter = 0.12f;
 
         private readonly Stack<SpriteRenderer> _pool = new Stack<SpriteRenderer>();
         private readonly List<Flight> _active = new List<Flight>();
         private readonly Stack<ParticleSystem> _trailPool = new Stack<ParticleSystem>();
+        private readonly Dictionary<ParticleSystem, TrailRenderer> _trailLines = new Dictionary<ParticleSystem, TrailRenderer>();
         private readonly Stack<ParticleSystem> _starsPool = new Stack<ParticleSystem>();
         private readonly Stack<SpriteRenderer> _shadowPool = new Stack<SpriteRenderer>();
         private int _orderCounter;
+        private float _trailLineTime;
 
         public int ActiveCount => _active.Count;
 
@@ -86,7 +92,7 @@ namespace TinyRoom.Gameplay
         public void FlyToBasket(Sprite sprite, Vector3 from, float angle, Vector2 fromScale, Transform mouth, Transform basketRoot,
             float targetSize, float delay, Action onEnterMouth, Action onLanded)
         {
-            Flight f = Spawn(sprite, from, angle, fromScale);
+            Flight f = Spawn(sprite, from, angle, fromScale, false);
             Transform t = f.Flyer.transform;
             Bounds local = sprite != null ? sprite.bounds : new Bounds(Vector3.zero, Vector3.one);
             float sx = Mathf.Abs(fromScale.x);
@@ -134,13 +140,19 @@ namespace TinyRoom.Gameplay
             seq.Insert(t0 + duration * 0.22f, t.DOScale(endScale, duration * 0.78f).SetEase(Ease.InOutSine));
             float startAngle = Mathf.DeltaAngle(0f, angle);
             float lean = hover.x < start.x ? LeanAngle : -LeanAngle;
+            float spinLimit = Mathf.Max(0f, _basketSpinMaxSpeed) * duration;
+            float spin = Mathf.Min(UnityEngine.Random.Range(_basketSpinMin, _basketSpinMax), spinLimit);
+            if (UnityEngine.Random.value < 0.5f)
+            {
+                spin = -spin;
+            }
+            Ease spinEase = UnityEngine.Random.value < 0.5f ? Ease.OutSine : Ease.InOutSine;
             seq.Insert(t0, DOVirtual.Float(0f, 1f, duration, p =>
             {
                 float eased = DOVirtual.EasedValue(0f, 1f, p, Ease.InOutSine);
-                float z = startAngle * (1f - eased) + Mathf.Sin(p * Mathf.PI) * lean;
+                float z = startAngle * (1f - eased) + Mathf.Sin(p * Mathf.PI) * lean + spin * DOVirtual.EasedValue(0f, 1f, p, spinEase);
                 t.rotation = Quaternion.Euler(0f, 0f, z);
             }).SetEase(Ease.Linear));
-            seq.Insert(t0, DOVirtual.Float(0f, 1f, duration, p => f.ShadowLift = Mathf.Clamp01(p / Mathf.Max(_shadowTakeoffPortion, 0.01f)) * (1f - p)).SetEase(Ease.Linear));
             float denominator = 2f * apexY - start.y - hover.y;
             float apexTime = denominator > 0.0001f ? (apexY - start.y) / denominator : 0.5f;
             seq.InsertCallback(t0 + duration * apexTime, () => f.Flyer.sortingOrder = f.OwnOrder);
@@ -168,7 +180,7 @@ namespace TinyRoom.Gameplay
 
         public void FlyToSlot(Sprite sprite, Vector3 from, float angle, Vector2 fromScale, Vector3 target, float targetSize, float delay, Action onLanded)
         {
-            Flight f = Spawn(sprite, from, angle, fromScale);
+            Flight f = Spawn(sprite, from, angle, fromScale, true);
             Transform t = f.Flyer.transform;
             Vector2 size = sprite != null ? (Vector2)sprite.bounds.size : Vector2.one;
             float uniform = targetSize / Mathf.Max(size.x, size.y, 0.0001f);
@@ -204,7 +216,7 @@ namespace TinyRoom.Gameplay
             }
         }
 
-        private Flight Spawn(Sprite sprite, Vector3 from, float angle, Vector2 fromScale)
+        private Flight Spawn(Sprite sprite, Vector3 from, float angle, Vector2 fromScale, bool withShadow)
         {
             SpriteRenderer flyer = _pool.Count > 0 ? _pool.Pop() : Instantiate(_flightPrefab, transform);
             flyer.gameObject.SetActive(true);
@@ -220,7 +232,7 @@ namespace TinyRoom.Gameplay
             t.localScale = new Vector3(fromScale.x, fromScale.y, 1f);
 
             var f = new Flight { Flyer = flyer, OwnOrder = own };
-            f.Shadow = GetShadow(flyer);
+            f.Shadow = withShadow ? GetShadow(flyer) : null;
             _active.Add(f);
             return f;
         }
@@ -251,13 +263,33 @@ namespace TinyRoom.Gameplay
             {
                 return;
             }
-            ParticleSystem trail = _trailPool.Count > 0 ? _trailPool.Pop() : Instantiate(_trailPrefab, transform);
+            ParticleSystem trail;
+            if (_trailPool.Count > 0)
+            {
+                trail = _trailPool.Pop();
+            }
+            else
+            {
+                trail = Instantiate(_trailPrefab, transform);
+                if (trail.TryGetComponent(out TrailRenderer created))
+                {
+                    _trailLines[trail] = created;
+                    _trailLineTime = created.time;
+                }
+            }
             trail.gameObject.SetActive(true);
             trail.transform.SetParent(f.Flyer.transform, false);
             trail.transform.localPosition = Vector3.zero;
             float inv = 1f / Mathf.Max(Mathf.Abs(f.Flyer.transform.localScale.x), 0.0001f);
             trail.transform.localScale = Vector3.one * TrailWorldScale * inv;
             trail.Clear(true);
+            if (_trailLines.TryGetValue(trail, out TrailRenderer line))
+            {
+                DOTween.Kill(line);
+                line.time = _trailLineTime;
+                line.Clear();
+                line.emitting = true;
+            }
             trail.Play(true);
             f.Trail = trail;
         }
@@ -273,6 +305,12 @@ namespace TinyRoom.Gameplay
             trail.transform.SetParent(transform, true);
             trail.transform.localScale = Vector3.one * TrailWorldScale;
             trail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            if (_trailLines.TryGetValue(trail, out TrailRenderer line))
+            {
+                line.emitting = false;
+                DOTween.Kill(line);
+                DOTween.To(() => line.time, x => line.time = x, 0f, _trailFadeOnEnter).SetTarget(line).SetLink(line.gameObject);
+            }
             DOVirtual.DelayedCall(0.6f, () => ReturnTrail(trail)).SetLink(gameObject);
         }
 
@@ -290,6 +328,7 @@ namespace TinyRoom.Gameplay
             }
             else
             {
+                _trailLines.Remove(trail);
                 Destroy(trail.gameObject);
             }
         }

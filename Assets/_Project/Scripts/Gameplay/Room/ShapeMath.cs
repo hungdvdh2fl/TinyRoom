@@ -3,18 +3,18 @@ using UnityEngine;
 
 namespace TinyRoom.Gameplay.Room
 {
-    public static class RoomGeometry
+    public static class ShapeMath
     {
         private const float CoverEach = 0.01f;
         private const float CoverTotal = 0.045f;
         private const int CoverGrid = 40;
 
-        private static readonly List<RoomItemModel> AboveBuffer = new List<RoomItemModel>(64);
+        private static readonly List<ClutterItem> AboveBuffer = new List<ClutterItem>(64);
         private static readonly int[] CellOwners = new int[CoverGrid * CoverGrid * 8];
         private static readonly int[] CellOwnerCounts = new int[CoverGrid * CoverGrid];
         private static int[] _hitCounts = new int[64];
 
-        public static Vector2[] ToWorld(Vector2[] local, Vector2 position, Vector2 scale, float angle)
+        public static Vector2[] ToWorldPoint(Vector2[] local, Vector2 position, Vector2 scale, float angle)
         {
             var result = new Vector2[local.Length];
             float radians = angle * Mathf.Deg2Rad;
@@ -29,7 +29,7 @@ namespace TinyRoom.Gameplay.Room
             return result;
         }
 
-        public static Rect BoundsOf(Vector2[] poly)
+        public static Rect GetBounds(Vector2[] poly)
         {
             float minX = float.MaxValue;
             float minY = float.MaxValue;
@@ -46,7 +46,7 @@ namespace TinyRoom.Gameplay.Room
             return Rect.MinMaxRect(minX, minY, maxX, maxY);
         }
 
-        public static bool Inside(Vector2 point, Vector2[] poly)
+        public static bool ContainsPoint(Vector2 point, Vector2[] poly)
         {
             bool inside = false;
             for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
@@ -62,9 +62,9 @@ namespace TinyRoom.Gameplay.Room
             return inside;
         }
 
-        public static float DistanceTo(Vector2 point, Vector2[] poly)
+        public static float DistanceToShape(Vector2 point, Vector2[] poly)
         {
-            if (Inside(point, poly))
+            if (ContainsPoint(point, poly))
             {
                 return 0f;
             }
@@ -81,14 +81,14 @@ namespace TinyRoom.Gameplay.Room
             return Mathf.Sqrt(best);
         }
 
-        public static bool IsCovered(RoomItemModel item, IReadOnlyList<RoomItemModel> items)
+        public static bool IsHidden(ClutterItem item, IReadOnlyList<ClutterItem> items)
         {
             AboveBuffer.Clear();
             Rect bounds = item.Bounds;
-            for (int i = item.Index + 1; i < items.Count; i++)
+            for (int i = item.Order + 1; i < items.Count; i++)
             {
-                RoomItemModel other = items[i];
-                if (other.Alive && other.Bounds.Overlaps(bounds))
+                ClutterItem other = items[i];
+                if (other.IsActive && other.Bounds.Overlaps(bounds))
                 {
                     AboveBuffer.Add(other);
                 }
@@ -114,7 +114,7 @@ namespace TinyRoom.Gameplay.Room
                 {
                     float y = bounds.yMin + stepY * (gy + 0.5f);
                     var point = new Vector2(x, y);
-                    if (!Inside(point, item.Poly))
+                    if (!ContainsPoint(point, item.Poly))
                     {
                         continue;
                     }
@@ -123,8 +123,8 @@ namespace TinyRoom.Gameplay.Room
                     int owners = 0;
                     for (int k = 0; k < AboveBuffer.Count; k++)
                     {
-                        RoomItemModel other = AboveBuffer[k];
-                        if (other.Bounds.Contains(point) && Inside(point, other.Poly))
+                        ClutterItem other = AboveBuffer[k];
+                        if (other.Bounds.Contains(point) && ContainsPoint(point, other.Poly))
                         {
                             _hitCounts[k]++;
                             if (owners < 8)

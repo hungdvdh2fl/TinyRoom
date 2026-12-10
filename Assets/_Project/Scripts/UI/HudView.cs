@@ -17,16 +17,16 @@ namespace TinyRoom.UI
         [SerializeField] private float _correctScale = 0.4f;
         [SerializeField] private float _correctRise = 0.14f;
         [SerializeField] private int _fxSortingOrder = 200;
-        [SerializeField] private BasketView[] _baskets;
-        [SerializeField] private TraySlotView[] _slots;
+        [SerializeField] private OrderBoxView[] _baskets;
+        [SerializeField] private HoldSlotView[] _slots;
 
         private Sequence _toastSequence;
         private Vector3 _toastScale;
         private readonly System.Collections.Generic.Stack<SpriteRenderer> _correctPool = new System.Collections.Generic.Stack<SpriteRenderer>();
 
         public SpriteButton PauseButton => _pauseButton;
-        public BasketView[] Baskets => _baskets;
-        public TraySlotView[] Slots => _slots;
+        public OrderBoxView[] Baskets => _baskets;
+        public HoldSlotView[] Slots => _slots;
 
         private void Awake()
         {

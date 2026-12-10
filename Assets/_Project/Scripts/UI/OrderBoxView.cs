@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace TinyRoom.UI
 {
-    public class BasketView : MonoBehaviour
+    public class OrderBoxView : MonoBehaviour
     {
         private const int StampOrder = 211;
         private const int BurstOrder = 215;
@@ -47,17 +47,17 @@ namespace TinyRoom.UI
         private ParticleSystem _rewardHit;
         private SpriteRenderer[] _twinkles;
 
-        public Transform ItemTarget => _itemTarget;
-        public Transform Mouth => _mouth != null ? _mouth : _itemTarget;
+        public Transform DropPoint => _itemTarget;
+        public Transform Opening => _mouth != null ? _mouth : _itemTarget;
         public Transform RowRoot => transform;
         public float TargetSize => Mathf.Min(_itemTargetSize.x, _itemTargetSize.y) * transform.lossyScale.x;
-        public SpriteButton UnlockButton => _unlockButton;
+        public SpriteButton OpenButton => _unlockButton;
 
         private void Awake()
         {
             if (_root == null || _itemTarget == null || _nameText == null || _countText == null || _lockedRoot == null || _unlockButton == null)
             {
-                Debug.LogError("[BasketView] Missing references.", this);
+                Debug.LogError("[OrderBoxView] Missing references.", this);
             }
             _restScale = _root.transform.localScale;
             _restPosition = _root.transform.localPosition;
@@ -88,7 +88,7 @@ namespace TinyRoom.UI
             }
         }
 
-        public void ResetVisuals()
+        public void ResetState()
         {
             KillTweens();
             _root.transform.localScale = _restScale;
@@ -108,30 +108,30 @@ namespace TinyRoom.UI
             }
         }
 
-        public void ShowLocked()
+        public void ShowSealed()
         {
-            ResetVisuals();
+            ResetState();
             gameObject.SetActive(true);
             _root.SetActive(false);
             _lockedRoot.SetActive(true);
         }
 
-        public void ShowEmpty()
+        public void ShowIdle()
         {
-            ResetVisuals();
+            ResetState();
             gameObject.SetActive(false);
         }
 
-        public void ShowOrder(string itemName, int got, int total)
+        public void ShowRequest(string itemName, int got, int total)
         {
             gameObject.SetActive(true);
             _lockedRoot.SetActive(false);
             _root.SetActive(true);
             _nameText.text = itemName;
-            SetCount(got, total);
+            SetProgress(got, total);
         }
 
-        public void SetCount(int got, int total)
+        public void SetProgress(int got, int total)
         {
             _countText.text = got + "/" + total;
         }
@@ -157,7 +157,7 @@ namespace TinyRoom.UI
             _move = tween;
         }
 
-        public void PlayLand()
+        public void PlayReceive()
         {
             _punch?.Kill(true);
             _root.transform.localScale = _restScale;
@@ -180,13 +180,13 @@ namespace TinyRoom.UI
             });
         }
 
-        public void PlayDeny()
+        public void PlayReject()
         {
             _punch?.Kill(true);
             _punch = _root.transform.DOPunchPosition(new Vector3(_restScale.x * 0.04f, 0f, 0f), 0.32f, 8, 0.5f).SetLink(gameObject, LinkBehaviour.KillOnDisable);
         }
 
-        public Sequence PlayComplete()
+        public Sequence PlayFilled()
         {
             KillTweens();
             Transform root = _root.transform;
@@ -226,7 +226,7 @@ namespace TinyRoom.UI
             return _sequence;
         }
 
-        public Tween PlayNewOrder()
+        public Tween PlayNextOrder()
         {
             KillTweens();
             SetAlpha(1f);
@@ -245,7 +245,7 @@ namespace TinyRoom.UI
             return _sequence;
         }
 
-        public void PlayUnlock()
+        public void PlayOpen()
         {
             KillTweens();
             _root.transform.localScale = new Vector3(_restScale.x * 0.1f, _restScale.y * 0.8f, _restScale.z);

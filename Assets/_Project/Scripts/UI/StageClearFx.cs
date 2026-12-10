@@ -6,16 +6,16 @@ using UnityEngine;
 
 namespace TinyRoom.UI
 {
-    public class RoomClearView : MonoBehaviour
+    public class StageClearFx : MonoBehaviour
     {
         [Serializable]
         public class Emitter
         {
-            public ParticleSystem System;
-            public float Delay;
-            public int Count;
-            public bool OverrideColor;
-            public Color Color;
+            public ParticleSystem Particles;
+            public float StartDelay;
+            public int Amount;
+            public bool UseTint;
+            public Color Tint;
         }
 
         [SerializeField] private Camera _camera;
@@ -48,7 +48,7 @@ namespace TinyRoom.UI
         {
             if (_camera == null || _title == null)
             {
-                Debug.LogError("[RoomClearView] Missing references.", this);
+                Debug.LogError("[StageClearFx] Missing references.", this);
                 return;
             }
             _topRest = Capture(_hudTop);
@@ -67,9 +67,9 @@ namespace TinyRoom.UI
 
             foreach (Emitter emitter in _emitters ?? Array.Empty<Emitter>())
             {
-                if (emitter.System == null) continue;
+                if (emitter.Particles == null) continue;
                 Emitter e = emitter;
-                _tweens.Add(DOVirtual.DelayedCall(e.Delay, () => Emit(e)).SetLink(gameObject));
+                _tweens.Add(DOVirtual.DelayedCall(e.StartDelay, () => Emit(e)).SetLink(gameObject));
             }
             _tweens.Add(DOVirtual.DelayedCall(_shimmerDelay, () => AudioService.Play(SfxType.LevelEndWinRewardShimmer)).SetLink(gameObject));
 
@@ -129,14 +129,14 @@ namespace TinyRoom.UI
 
         private void Emit(Emitter e)
         {
-            Transform t = e.System.transform;
+            Transform t = e.Particles.transform;
             t.position = new Vector3(_camera.transform.position.x, _camera.transform.position.y, 0f);
-            if (e.OverrideColor)
+            if (e.UseTint)
             {
-                ParticleSystem.MainModule main = e.System.main;
-                main.startColor = e.Color;
+                ParticleSystem.MainModule main = e.Particles.main;
+                main.startColor = e.Tint;
             }
-            e.System.Emit(e.Count);
+            e.Particles.Emit(e.Amount);
         }
 
         private static Vector3[] Capture(Transform[] items)

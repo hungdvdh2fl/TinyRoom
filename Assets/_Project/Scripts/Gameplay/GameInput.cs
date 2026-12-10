@@ -13,7 +13,7 @@ namespace TinyRoom.Gameplay
         private const float WheelZoomRate = 0.1f;
         private const float MaxRayDistance = 100f;
 
-        [SerializeField] private RoomView _room;
+        [SerializeField] private SceneBoard _room;
         [SerializeField] private Camera _camera;
 
         private readonly RaycastHit[] _hits = new RaycastHit[16];

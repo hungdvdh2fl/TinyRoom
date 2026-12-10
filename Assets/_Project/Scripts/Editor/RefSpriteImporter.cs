@@ -8,8 +8,8 @@ namespace TinyRoom.Editor
 {
     public class RefSpriteImporter : AssetPostprocessor
     {
-        public const string RefRoot = "Assets/_Project/Art/Ref/";
-        private const string MetaFile = "Assets/_Project/Art/Ref/sprite_import.json";
+        public const string RefRoot = "Assets/_Project/RefGame/Ref/";
+        private const string MetaFile = "Assets/_Project/RefGame/Ref/sprite_import.json";
 
         private static Dictionary<string, SpriteImportInfo> _cache;
         private static DateTime _cacheTime;

@@ -1,32 +1,35 @@
 # HANDOFF — TinyRoom
-Cập nhật: 2026-12-09 13:32 · Nhánh: main · HEAD lúc ghi: 9dbad00
+Cập nhật: 2026-12-09 19:42 · Nhánh: main · HEAD lúc ghi: b0549e6 (toàn bộ việc dưới đây CHƯA commit)
 
 ## Đang làm (R đã đạt / chưa đạt)
-- Clone gameplay Tidy Room level 1–4 (gameplay + UI gameplay, asset gốc): đạt, đã chạy Play Mode qua Unity MCP, Console sạch.
-- Level 3 (Living room, 209 món) và level 4 (Classroom, HARD, 202 món): đạt — sprite/polygon/tên đủ, mô phỏng giải được với 5 ô khay.
-- Camera lia phòng lúc vào màn (từ level 3, thông số gốc 0.8/0.1/1.6/0.1/0.8s InOutSine, trễ 0.3s): đạt. Khác gốc: chạm phòng là dừng lia.
-- Theme HARD theo `Difficulty` (DifficultyThemeView): nền số level + khung/ribbon dialog Pause màu tím: đạt. SUPER_HARD (đỏ) có code, chưa kiểm (không có level).
-- Timer đã bỏ (phiên khác, đã ghi vào sổ tay).
+- Test lại toàn bộ dự án sau đợt đổi tên: ĐẠT gần hết (compile 0 lỗi, 33 prefab/62 material/5 SO không thiếu script/ref; scene 0 ref hỏng; tutorial lv1, chuyển màn, lật khay, tooltip khay, thua + Try Again, Pause/Resume/app nền, gợi ý idle 10s + viền vàng nhịp, 3 booster, trail bật/tắt, mở khóa giỏ 3 + ô 6, lia camera lv3–4, thắng lv1–2, hết lv4 quay về lv1; Console 0 lỗi).
+- Chưa đạt/chưa kết luận: thắng lv3–4 bằng robot test bị timeout (giới hạn 400 lượt chạm của script test, state vẫn Active — cần chạy lại với giới hạn lớn hơn); test kéo map bằng chuột giả lập lần này không dịch chuyển (lần trước thì được) — gộp chung với lỗi "kéo map bị giật" bên dưới; kiểm theme HARD lv4 chưa đọc được (script test tìm sai renderer).
+- 1 lần duy nhất: thắng lv1 xong game nhảy sang lv3; chạy lại 2 lần không tái hiện (nghi chuột thật bấm Continue lúc test).
 
-## Đã xong, chờ test
-- Chơi level 3: xem lia camera mượt không, chạm/kéo giữa lúc lia. Level 4: bấm Pause xem màu tím, về level 1 thấy lại màu xanh.
-- Nghe âm thanh; chạm/kéo/pinch bằng tay thật; chạy trên Android thật.
-- Lần chạm đầu ở level lớn ~28ms (có thể JIT) — chưa đo Profiler.
+## Đã xong, chờ test (trong phiên này)
+- Gợi ý idle: giữ viền kính lúp khi gợi ý tắt; khi mọi món cần bị đè thì chỉ vào món bị đè.
+- Tooltip tên loại dưới ô khay (TrayTooltipView/Controller), hiện lần lượt, bỏ qua nếu món đã rời khay.
+- Highlight = shader viền vàng dùng chung `Art/Shaders/ItemOutline` + nhịp scale/fade (RoomItem → ClutterItemView).
+- Trail bay `Art/VFX/ItemFlyTrail.prefab` (Pixel Arsenal, đổi vàng, sao nhạt, vệt 0.2s tắt khi vào giỏ); món xoay ngẫu nhiên ≤380°/s; bỏ bóng khi bay vào giỏ.
+- Sửa món lật 2 trục bị lộn ngược khi vào khay/giỏ.
+- Art/âm thanh ref chuyển vào `Assets/_Project/RefGame/` (GUID giữ nguyên).
+- Đổi tên 15 type + member trùng game ref, khóa JSON level, key PlayerPrefs tutorial (đọc key cũ), 199 GameObject trong scene (builder `RenameSceneObjects`). Ghi chú đầy đủ: `Assets/_Project/MIGRATION_NOTES.md`.
 
 ## Làm dở (file + bước đang dừng)
-- Không có code dở. Toàn bộ thay đổi từ 9dbad00 chưa commit.
+- Lỗi kéo map giật trong Game view (cả khi không bật Magic Hand): đã soát code, giả lập chuột/cảm ứng ở Play Mode đều mượt; chưa có dữ liệu thao tác thật. Bước tiếp: gắn lại bộ ghi tạm (script `rec.cs` trong scratchpad cũ — có thể mất) rồi nhờ user kéo thật trong Game view.
 
-## Bước tiếp theo (chưa làm, chờ user chọn)
-- Thêm level 5+: giải mã level_0000N từ UnityDataAssetPack.apk, thả `Data/Levels/level_N.json` (builder tự nạp), xuất sprite/nền mới, chạy menu Build Gameplay Scene.
-- Ghi vào sổ tay: builder tự nạp mọi `level_N.json`; theme theo trường `Difficulty`.
-- Còn từ trước: lửa chữ On Fire, huy hiệu tiến độ %, nút bật/tắt trong dialog Pause, lưu kho booster, test EditMode (cần asmdef).
+## Bước tiếp theo
+- Chạy lại test thắng lv3–4 với giới hạn lớn hơn; kiểm theme HARD lv4 bằng mắt.
+- Điều tra lỗi kéo map giật (xem trên).
+- Commit đợt này (xem "Lưu ý").
 
 ## Câu hỏi đang chờ tôi trả lời
-- Có commit/push đợt level 3–4 + lia camera + theme HARD không?
+- Không có.
 
 ## Lưu ý môi trường
-- Unity MCP: instance TinyRoom giờ kết nối vào server HTTP 127.0.0.1:8080 (dùng chung với FL035 — phải set_active_instance TinyRoom@2d973509ebee42b7 trước). Gọi qua script HTTP (scratchpad).
-- Dựng lại scene: menu TinyRoom/Build Gameplay Scene (ghi đè Scenes/Gameplay.unity). File .cs mới cần refresh scope "all" để Unity import.
-- Asset ref: Art/Ref (sprite UnityPy), Art/RefRip (prefab/material/sprite AssetRipper, giữ GUID).
-- Công cụ ngoài repo: AssetRipper E:\Tools\AssetRipper_win_x64_new, Ghidra D:\Tools\ghidra_12.2_PUBLIC, Il2CppDumper D:\Tools\Il2CppDumper. Dữ liệu dịch ngược ở scratchpad phiên (có thể mất) — xapk gốc: C:\Users\dhuy2\Downloads\Tidy_Room_149.xapk.
-- Không commit: My project (1)/ (thư mục thừa, chỉ có cache Library).
+- Unity MCP: server HTTP 127.0.0.1:8080, `set_active_instance TinyRoom@2d973509ebee42b7`. Cuối phiên MCP báo `no_unity_session` (Unity có thể đã đóng).
+- PlayerPrefs Editor bị test thay đổi, CHƯA khôi phục: nên xoá `TinyRoom.TapGuideDone`, `LEVEL_TAP_TUTORIAL` và đặt `TinyRoom.LevelIndex=0` để thấy lại tutorial lv1.
+- Dựng scene: menu TinyRoom/Build Gameplay Scene (ghi đè Scenes/Gameplay.unity).
+- Commit: file .cs đổi tên + thư mục art chuyển sang RefGame hiện ra dạng xoá cũ + thêm mới — commit cả hai, kèm .meta.
+- `RefGame/RefRip/Material/UIAdditive.mat` lỗi shader từ lúc rip, không asset nào dùng.
+- Không commit: `My project (1)/`.
